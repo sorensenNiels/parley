@@ -24,6 +24,9 @@
 | R-DS-7 | Read MDT Immediate Alternate | [Phase 21](phases/phase-21-protocol-gaps.md) |
 | R-DS-8 | Function keys that send no field data | [Phase 21](phases/phase-21-protocol-gaps.md) |
 | R-DS-9 | Extended attributes | [Phase 21](phases/phase-21-protocol-gaps.md) |
+| R-DS-10 | GUI windows, behind a switch | [Phase 22](phases/phase-22-gui-elements.md) |
+| R-DS-11 | GUI selection fields and the mouse | [Phase 22](phases/phase-22-gui-elements.md) |
+| R-DS-12 | GUI scroll bars, Write Data and mouse buttons | [Phase 22](phases/phase-22-gui-elements.md) |
 | R-EBC-1 | Convert EBCDIC to and from Unicode for CCSID 37 (US) and … | [Phase 1](phases/phase-01-connect-and-show-a-screen.md) |
 | R-EBC-2 | More code pages | [Phase 24](phases/phase-24-more-settings.md) |
 | R-KEY-1 | A default keyboard mapping: Enter; Shift+Enter or … | [Phase 1](phases/phase-01-connect-and-show-a-screen.md) |
@@ -74,6 +77,14 @@
 | R-UI-34 | Where more sessions open | [Phase 40](phases/phase-40-more-sessions-at-once.md) |
 | R-UI-35 | A colour for each session | [Between phases](phases/between-phases.md) |
 | R-UI-36 | Select with Shift and the arrow keys | [Between phases](phases/between-phases.md) |
+| R-UI-37 | Screens kept | [Phase 42](phases/phase-42-screen-history.md) |
+| R-UI-38 | The history view | [Phase 42](phases/phase-42-screen-history.md) |
+| R-UI-39 | Saving a screen, and how many are kept | [Phase 42](phases/phase-42-screen-history.md) |
+| R-UI-40 | Favourite sessions | [Phase 43](phases/phase-43-a-start-screen-for-many-sessions.md) |
+| R-UI-41 | Quick connect | [Phase 43](phases/phase-43-a-start-screen-for-many-sessions.md) |
+| R-UI-42 | A start screen for many sessions | [Phase 43](phases/phase-43-a-start-screen-for-many-sessions.md) |
+| R-UI-43 | Connect while connected | [Phase 40](phases/phase-40-more-sessions-at-once.md) |
+| R-UI-44 | Click "Message waiting" to see the messages | [Between phases](phases/between-phases.md) |
 | R-ADD-1 | Settings ▸ Add-ons | [Phase 3](phases/phase-03-keyboard-maps-and-macros.md) |
 | R-ADD-2 | Macros are an add-on, on by default | [Phase 3](phases/phase-03-keyboard-maps-and-macros.md) |
 | R-NF-1 | Installers for every platform, built by the Release … | [Phase 1](phases/phase-01-connect-and-show-a-screen.md) |

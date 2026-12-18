@@ -79,7 +79,7 @@ tested against recorded host traffic.
 | 5250 data stream | Commands and orders for sign-on, menus and normal use; Save/Restore Screen, 27×132 | R-DS-1..4 | Done |
 | | Checked point by point against IBM's Functions Reference | R-DS-5 | Done |
 | | Save and Restore Partial Screen, Read MDT Immediate Alternate, keys without field data, extended attributes | R-DS-6..9 | Done |
-| | GUI windows, selection fields, scroll bars and mouse buttons, behind a beta switch (D38, D57) | R-DS-10..12 | Built, to check |
+| | GUI windows, selection fields, scroll bars and mouse buttons, behind a beta switch (D38, D57, D60) | R-DS-10..12 | Done (beta) |
 | Character sets | EBCDIC CCSID 37, 273, 277, 285, 297, 500, 871 and their euro variants 1140–1142, 1146–1149 | R-EBC-1, R-EBC-2 | Done |
 | Keyboard | Default map, field rules (numeric only, auto enter, field exit required, …) | R-KEY-1 | Done |
 | | Operator error codes, mandatory and self-check fields, type-ahead, no error in a protected area, paste line breaks | R-KEY-8..12 | Done |
@@ -87,11 +87,12 @@ tested against recorded host traffic.
 | | Record and run macros, saved as text files | R-KEY-3, R-KEY-4 | Done |
 | Add-ons | Settings ▸ Add-ons turns optional parts on or off; Macros is the first, on by default | R-ADD-1, R-ADD-2 | Done |
 | Screen and window | Scalable 5250 screen, colours, cursor, copy and paste; status bar; menu and toolbar | R-UI-1, R-UI-2, R-UI-4 | Done |
-| | A modern look: icons, an interactive status bar, one header, a Keys menu, a shortcut sheet, settings from a gear | R-UI-13..19, R-UI-27 | Done |
+| | A modern look: icons, an interactive status bar, one header, a Keys menu, a shortcut sheet, settings from a gear; click "Message waiting" to see the messages | R-UI-13..19, R-UI-27, R-UI-44 | Done |
 | | Hotspots, find, select and copy (also as a table and with Shift+arrows), colour schemes, blinking text, the alarm, window frames, cursor shape, CJK text | R-UI-20..26, R-UI-28, R-UI-29, R-UI-36 | Done |
-| | Screen history: page back through earlier screens, find, copy and save them (D61) | R-UI-37..39 | Built, to check |
+| | Screen history: page back through earlier screens, find, copy and save them (D61) | R-UI-37..39 | Done |
+| | A start screen for many sessions: favourites, a search that forgives a typo, quick connect (Phase 43, D64) | R-UI-40..42 | Done |
 | | Saved sessions and the session dialog | R-UI-3, R-UI-5 | Done |
-| | More sessions at once: duplicate, session groups, tabs or windows (Phase 40, D53); a colour per session | R-UI-30..35 | Done |
+| | More sessions at once: duplicate, session groups, tabs or windows (Phase 40, D53), connect while connected (D65); a colour per session | R-UI-30..35, R-UI-43 | Done |
 | | Settings (theme, size, terminal font, density) in pages; Tortuga's look | R-UI-6..10 | Done |
 | | "New version available", and the download command on Linux | R-UI-11, R-UI-12 | Done |
 | Delivery | Installers: `.msi`, `.dmg`, `.deb`, `.AppImage` from a tagged release; one package or app per program (D56) | R-NF-1..5 | Done |
@@ -136,9 +137,9 @@ More on the design: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## 9. Release plan
 
-- **Done:** Phases 0–4, 20, 21, 24 and 40 for Parley 5250 ([ROADMAP.md](ROADMAP.md) §3); Parley SQL's phases
+- **Done:** Phases 0–4, 20–22, 24, 40, 42 and 43 for Parley 5250 ([ROADMAP.md](ROADMAP.md) §3); Parley SQL's phases
   ([sql/ROADMAP.md](sql/ROADMAP.md)); most of Parley SSH's ([ssh/ROADMAP.md](ssh/ROADMAP.md)).
-- **The final push (D62):** the owner's checks of Phase 22 (GUI elements, beta) and Phase 42 (screen history), then
+- **The final push (D62):** Phases 22 and 42 are checked (2026-12-18); left are
   the ideas still open: Insert mode and trailing blanks (IDEA-8), printer sessions (IDEA-18), a command bar (IDEA-27).
 - **Parked:** [PARKED.md](PARKED.md).
 

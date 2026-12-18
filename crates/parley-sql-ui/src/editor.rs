@@ -283,10 +283,21 @@ impl Scripts {
         n
     }
 
+    /// The lowest "Script n" no open tab is named, so closing tabs gives their names back
+    /// (R-SQL-20). The tab's `number` stays unique: it keys the editor's state.
+    fn free_title(&self) -> String {
+        // One of 1..=len+1 is always free.
+        (1..=self.tabs.len() + 1)
+            .map(|n| format!("Script {n}"))
+            .find(|title| self.tabs.iter().all(|t| &t.title != title))
+            .unwrap_or_default()
+    }
+
     fn new_tab(&mut self) {
         let number = self.take_number();
+        let title = self.free_title();
         self.tabs.push(Script {
-            title: format!("Script {number}"),
+            title,
             path: None,
             text: String::new(),
             saved: None,
@@ -1021,7 +1032,22 @@ mod tests {
         assert_eq!(scripts.tabs.len(), 1);
         scripts.close_tab(0);
         assert_eq!(scripts.tabs.len(), 1, "an empty script stays");
-        assert_eq!(scripts.tabs[0].title, "Script 3");
+        assert_eq!(scripts.tabs[0].title, "Script 1", "the name is given back");
+        assert_ne!(
+            scripts.tabs[0].number, 1,
+            "but not the id that keys its editor"
+        );
+    }
+
+    #[test]
+    fn a_new_tab_takes_the_lowest_script_name_not_open_r_sql_20() {
+        let mut scripts = Scripts::restore(&[]);
+        scripts.new_tab();
+        scripts.new_tab();
+        scripts.close_tab(1);
+        scripts.new_tab();
+        let titles: Vec<&str> = scripts.tabs.iter().map(|t| t.title.as_str()).collect();
+        assert_eq!(titles, ["Script 1", "Script 3", "Script 2"]);
     }
 
     #[test]

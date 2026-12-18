@@ -13,13 +13,6 @@
 
 ## In progress
 
-- **R-SQL-105** (Phase 43 built 2026-11-22, Linux under WSL, tests only; D64): Parley SQL's start screen on
-  Parley's shared one (`app/start.rs`); `SqlConnection::favourite` and
-  `all_connections_open` (recent connections removed 2026-12-18, D67). **Automated** (`make test`): kittest tests for
-  the star, Favourites (none listed without one) and All
-  connections open with nothing above it, then folding and kept; no Recent; quick connect refusing a port; no
-  groups. **Open:** seen in the running app, and the owner's check.
-
 - **R-SQL-106..109** (Phase 44, built 2026-11-25; Linux under WSL, tests only). The Snippets header's `+` opens
   "New snippet" with the selection or empty, and the panel says how to make one until one of one's own exists; the
   editor's right-click menu and Ctrl+Shift+S (a Shortcuts action, `save-snippet`) open "Save as snippet"; the dialog
@@ -89,4 +82,5 @@ How each finished requirement was verified is in its phase file:
 - [Phase 19 — A fuller History](phases/phase-19-a-fuller-history.md)
 - [Phase 23 — A library's SQL and backups](phases/phase-23-a-librarys-sql-and-backups.md)
 - [Phase 25 — Connection settings](phases/phase-25-connection-settings.md)
+- [Phase 43 — A start screen for many connections](phases/phase-43-a-start-screen-for-many-connections.md)
 - [Between phases](phases/between-phases.md)

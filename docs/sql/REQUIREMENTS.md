@@ -111,6 +111,7 @@
 | R-SQL-102 | System naming by default | [Between phases](phases/between-phases.md) |
 | R-SQL-103 | No console windows on Windows | [Between phases](phases/between-phases.md) |
 | R-SQL-104 | Drag a library group into place | [Between phases](phases/between-phases.md) |
+| R-SQL-105 | A start screen for many connections | [Phase 43](phases/phase-43-a-start-screen-for-many-connections.md) |
 | R-NET-9 | Record a sign-on and a query | [Phase 5](phases/phase-05-sql-against-the-host.md) |
 | R-NET-8 | Probe a host's SQL routes | [Phase 5](phases/phase-05-sql-against-the-host.md) |
 

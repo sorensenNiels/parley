@@ -18,6 +18,7 @@ Asked for on their own, between phases; see each requirement's date.
 | R-NF-3 | **Choose the programs when installing on Windows** (2026-11-20, asked by the owner; D55). The `.msi` has a page to choose which of Parley 5250, Parley SQL and Parley SSH to install, all three ticked; at least one must be chosen. Each one's program, Start menu entry (and Parley 5250's desktop shortcut) comes only with it; the install folder, PATH and licences always. Settings ▸ Apps ▸ Modify (or the `.msi` again) adds or removes one later. The product stays "Parley 5250" in Apps and its folder (the owner, 2026-11-20). Parley 5250 leaves out Tools ▸ SQL… and Tools ▸ SSH…, and their switches in Settings ▸ Add-ons, when that program is not beside it. Other platforms keep installing all three. |
 | R-NF-4 | **Three Linux packages** (2026-11-20, asked by the owner; D56). In place of one `.deb` with all three: `parley-5250` (`parley`), `parley-sql` (`parley-sql` and the SQL helper) and `parley-ssh` (`parley-ssh`), each with its own entry and icon in the application menu, all in `/usr/bin`; any of them can be installed alone, and `sudo apt install ./parley*_amd64.deb` installs all three. Each takes over the files of an earlier all-in-one `parley-5250` or `parley` package (Replaces and Breaks), so installing the new ones over an old one works. The AppImage stays one file with all three. |
 | R-NF-5 | **Three Mac apps** (2026-11-20, asked by the owner; D56). The `.dmg` holds Parley 5250.app, Parley SQL.app and Parley SSH.app beside a link to Applications; the user drags in the ones wanted, and each has its own name in the Dock and Launchpad. Parley 5250 finds Parley SQL and Parley SSH beside its own app, in /Applications or in ~/Applications; one not found is left out of its menus (R-NF-3). |
+| R-UI-44 | **Click "Message waiting" to see the messages** (2026-11-25, asked by the owner; R-UI-14, R-DS-2). The status bar's "Message waiting" can be clicked: Parley sends System Request, waits for the host's System Request line, types option 4 (Display messages) and Enter, as a short macro named "Display messages" that Reset stops. A pointing hand and a hover text say so. Not while a macro runs or is recorded, nor while the keyboard is in error; then the chip only shows. |
 
 ## Verification
 
@@ -56,3 +57,9 @@ Asked for on their own, between phases; see each requirement's date.
   `parley-ssh`, each with its own menu entry and icon; in a throwaway dpkg database, the three install over an
   all-in-one `parley-5250` 0.14.0 without file conflicts, and removing `parley-5250` leaves the other two.
   **Checked in the running app** by the owner on Windows, macOS, Linux and WSL (2026-11-20).
+
+- **R-UI-44** (built 2026-11-25, Linux under WSL): click "Message waiting" to see the messages.
+  **Automated** (`make test`): `Session::display_messages` sends System Request, then option 4 and Enter on the line
+  the host shows, and does nothing while recording; the status bar's chip is a "Display messages" button, not while
+  recording. **Open:** the owner's check in the running app against IBM i (SNDMSG to oneself, click the chip).
+- **Checked in the running app** by the owner, who marked it done (2026-12-18; the operating system was not named).
