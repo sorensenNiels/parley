@@ -178,6 +178,9 @@ package: release helper
 ifeq ($(PLATFORM),windows)
 	python scripts/fetch-rsync-windows.py target/rsync-windows
 endif
+ifeq ($(PLATFORM),linux)
+	bash scripts/appimage-apprun.sh
+endif
 ifneq ($(PACKAGE_FORMATS_$(PLATFORM)),)
 	cargo packager -p $(APP) --release -f $(PACKAGE_FORMATS_$(PLATFORM))
 endif
