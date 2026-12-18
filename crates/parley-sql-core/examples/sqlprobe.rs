@@ -185,6 +185,10 @@ fn tls_details(stream: &Tls) -> String {
 }
 
 fn provider() -> Arc<rustls::crypto::CryptoProvider> {
+    #[expect(
+        deprecated,
+        reason = "D6 keeps the ring backend; rustls 0.23.48 deprecated it for lacking post-quantum key exchange"
+    )]
     Arc::new(rustls::crypto::ring::default_provider())
 }
 

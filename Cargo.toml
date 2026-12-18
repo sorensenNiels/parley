@@ -17,21 +17,21 @@ parley-sql-ui = { path = "crates/parley-sql-ui" }
 parley-ui-egui = { path = "crates/parley-ui-egui" }
 parley-ssh-core = { path = "crates/parley-ssh-core" }
 parley-ssh-ui = { path = "crates/parley-ssh-ui" }
-des = "0.8"
-sha1 = "0.10"
-getrandom = "0.3"
+des = "0.9"
+sha1 = "0.11"
+getrandom = "0.4"
 
 # Bundled fonts, including the emoji fonts that hold symbols the UI may use.
-egui = { version = "0.37", features = ["default_fonts", "monochrome_emoji_fonts"] }
-egui_plot = "0.38"
+egui = { version = "0.38", features = ["default_fonts", "monochrome_emoji_fonts"] }
+egui_plot = "0.39"
 # OpenGL (glow) instead of the default wgpu: smaller, faster to build, and works under WSLg.
 # `persistence`: the last connection's settings are remembered between runs.
-eframe = { version = "0.37", default-features = false, features = ["accesskit", "clipboard", "default_fonts", "glow", "links", "persistence", "wayland", "x11"] }
+eframe = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "default_fonts", "glow", "links", "persistence", "wayland", "x11"] }
 
 # The installed monospace fonts offered for the terminal (R-UI-6): the same libraries egui uses for
 # system font fallback.
-fontique = { version = "0.11", default-features = false, features = ["system", "fontconfig-dlopen"] }
-skrifa = { version = "0.44", default-features = false, features = ["std"] }
+fontique = { version = "0.13", default-features = false, features = ["system", "fontconfig-dlopen"] }
+skrifa = { version = "0.49", default-features = false, features = ["std"] }
 
 # Asking GitHub for the latest release (R-UI-11, D13): a blocking client on a thread, with
 # rustls (ring) and the operating system's trust store, as for TN5250 over TLS (D6).
@@ -50,7 +50,7 @@ rustls-platform-verifier = "0.7"
 winresource = { version = "0.1", default-features = false }
 
 # dev / test
-egui_kittest = "0.37"
+egui_kittest = "0.38"
 
 [workspace.lints.rust]
 # `deny` (not `forbid`) so a single, justified spot could opt out with `#[expect(unsafe_code)]`.

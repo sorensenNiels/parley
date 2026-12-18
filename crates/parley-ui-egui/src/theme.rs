@@ -293,7 +293,7 @@ fn visuals(p: &Palette, dark: bool) -> Visuals {
     };
     v.extreme_bg_color = p.surface;
     v.text_edit_bg_color = Some(p.surface);
-    v.code_bg_color = p.surface;
+    v.code.bg_color = p.surface;
     v.faint_bg_color = p.chrome;
     v.hyperlink_color = p.accent;
     v.warn_fg_color = p.warning_text;

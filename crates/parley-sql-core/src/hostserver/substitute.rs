@@ -10,7 +10,7 @@
 //! time and never kept (D16).
 
 use des::Des;
-use des::cipher::{BlockEncrypt, KeyInit};
+use des::cipher::{BlockCipherEncrypt, KeyInit};
 use sha1::{Digest, Sha1};
 
 use crate::error::{Error, Result};

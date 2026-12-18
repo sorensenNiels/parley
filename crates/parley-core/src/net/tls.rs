@@ -20,6 +20,10 @@ pub(super) fn connect(
     mut tcp: TcpStream,
     poll: Duration,
 ) -> Result<StreamOwned<ClientConnection, TcpStream>> {
+    #[expect(
+        deprecated,
+        reason = "D6 keeps the ring backend; rustls 0.23.48 deprecated it for lacking post-quantum key exchange"
+    )]
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let ca_file = config.ca_file.trim();
     let verifier = if ca_file.is_empty() {

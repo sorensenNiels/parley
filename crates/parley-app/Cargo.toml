@@ -43,10 +43,10 @@ notify-rust = "4"
 # File windows for importing and exporting macros (R-KEY-7). GTK on Linux, as Tortuga: the
 # xdg-desktop-portal backend fails silently where no portal runs (WSL).
 [target.'cfg(target_os = "linux")'.dependencies]
-rfd = { version = "0.17", default-features = false, features = ["gtk3"] }
+rfd = { version = "0.18", default-features = false, features = ["gtk3"] }
 
 [target.'cfg(not(target_os = "linux"))'.dependencies]
-rfd = { version = "0.17", default-features = false }
+rfd = { version = "0.18", default-features = false }
 
 [dev-dependencies]
 # The format eframe stores settings in (its own dependency, the same version), for the test that

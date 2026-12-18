@@ -30,7 +30,7 @@ impl Pending {
         let close = ctx.clone();
         let callback = ScreenshotCallback::new(move |image| {
             let mut ppm = format!("P6\n{} {}\n255\n", image.width(), image.height()).into_bytes();
-            ppm.extend(image.pixels.iter().flat_map(|p| [p.r(), p.g(), p.b()]));
+            ppm.extend(image.pixels().iter().flat_map(|p| [p.r(), p.g(), p.b()]));
             match std::fs::write(&path, ppm) {
                 Ok(()) => println!("parley: saved the window to {path}"),
                 Err(e) => eprintln!("parley: cannot write {path}: {e}"),
