@@ -14,10 +14,10 @@
 ## In progress
 
 - **R-SQL-105** (Phase 43 built 2026-11-22, Linux under WSL, tests only; D64): Parley SQL's start screen on
-  Parley's shared one (`app/start.rs`); `SqlConnection::favourite`, `Settings::recent_connections` and
-  `all_connections_open`. **Automated** (`make test`): recent connections newest first, no repeats, at most five, one
-  not saved kept by its host; found again by name, or by host and TLS; kittest tests for the star, Favourites and All
-  connections open with nothing above it, then folding and kept; Recent with "Not saved" and Save as connection…; quick connect refusing a port; no
+  Parley's shared one (`app/start.rs`); `SqlConnection::favourite` and
+  `all_connections_open` (recent connections removed 2026-12-18, D67). **Automated** (`make test`): kittest tests for
+  the star, Favourites (none listed without one) and All
+  connections open with nothing above it, then folding and kept; no Recent; quick connect refusing a port; no
   groups. **Open:** seen in the running app, and the owner's check.
 
 - **R-SQL-106..109** (Phase 44, built 2026-11-25; Linux under WSL, tests only). The Snippets header's `+` opens

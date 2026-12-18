@@ -921,7 +921,7 @@ fn the_palette_finds_an_action_and_runs_it_and_lists_it_first_next_time_r_ssh_48
 }
 
 #[test]
-fn a_session_from_the_palette_connects_in_the_start_screen_or_a_new_tab_and_is_recent_r_ssh_48() {
+fn a_session_from_the_palette_connects_in_the_start_screen_or_a_new_tab_r_ssh_48() {
     let mut h = app(Settings {
         sessions: vec![waiting()],
         ..Settings::default()
@@ -937,12 +937,6 @@ fn a_session_from_the_palette_connects_in_the_start_screen_or_a_new_tab_and_is_r
         h.state().tabs.len(),
         2,
         "a new tab, the first being connected"
-    );
-    assert_eq!(h.state().settings.recent.len(), 1, "one address once");
-    assert_eq!(
-        h.state().settings.recent[0].name,
-        "Wait",
-        "a saved session is kept with its name (R-SSH-64)"
     );
 }
 
@@ -1045,35 +1039,21 @@ fn the_star_makes_a_session_a_favourite_listed_first_and_back_r_ssh_63() {
 }
 
 #[test]
-fn recent_connections_are_listed_and_a_saved_one_connects_as_it_is_now_r_ssh_64() {
-    let quick = SavedSession {
-        name: String::new(),
-        host: "quick.lan".into(),
-        ..waiting()
-    };
+fn the_start_screen_lists_no_recent_connections_d67() {
     let mut h = app(Settings {
         sessions: many(&["Wait"]),
-        recent: vec![quick, waiting()],
         ..Settings::default()
     });
     h.run_steps(2);
-    h.get_by_label("RECENT");
-    h.get_by_label("me@quick.lan");
-    h.get_by_label("Not saved");
-    assert_eq!(
-        h.get_all_by_label("Wait").count(),
-        1,
-        "in Recent; All sessions is folded"
-    );
-    h.get_by_label("Save as session…");
-
-    h.state_mut().settings.sessions[0].port = 2200;
     let ctx = h.ctx.clone();
     let pane = h.state().tabs[0].active;
-    h.state_mut().chosen(&ctx, pane, start::Choice::Recent(1));
-    let session = h.state().active_session().expect("connecting");
-    assert!(session.saved);
-    assert_eq!(session.source.port, 2200, "the saved session as it is now");
+    h.state_mut().chosen(&ctx, pane, start::Choice::Connect(0));
+    assert!(h.state().active_session().is_some(), "connecting");
+    h.state_mut().new_tab(&ctx, None);
+    h.run_steps(2);
+    assert!(h.query_by_label("RECENT").is_none(), "no recent list");
+    assert!(h.query_by_label("FAVOURITES").is_none(), "none to list");
+    h.get_by_label("Wait");
 }
 
 #[test]

@@ -165,7 +165,7 @@ impl ParleySqlUi {
         }
     }
 
-    /// Opens the SQL window on `connection`, saved or not, and keeps it among the recent ones (R-SQL-105).
+    /// Opens the SQL window on `connection`, saved or not (R-SQL-105).
     fn open(&mut self, connection: SqlConnection) {
         if self.window.is_some() {
             return;
@@ -180,7 +180,6 @@ impl ParleySqlUi {
             Ok(window) => {
                 let window = window.with_options(connection.options.clone());
                 self.window = Some(window.embedded());
-                self.remember_connection(&connection);
                 self.current = Some(connection);
                 self.note = None;
                 self.start.focus_search();

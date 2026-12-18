@@ -79,18 +79,6 @@ impl Editor {
         editor
     }
 
-    /// A new session filled in with `draft`: a recent connection not saved, to be saved (R-UI-41).
-    pub fn open_new(draft: Profile) -> Self {
-        Self {
-            index: None,
-            draft,
-            show_help: false,
-            message: None,
-            body_height: 0.0,
-            saved: None,
-        }
-    }
-
     fn select(&mut self, profiles: &[Profile], index: Option<usize>) {
         let profile = index.and_then(|i| profiles.get(i));
         self.index = profile.and(index);

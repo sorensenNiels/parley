@@ -45,6 +45,7 @@ Decided against; the text is kept so the IDs stay explained.
 | ID | What | Why |
 |---|---|---|
 | IDEA-12 | Startup Response Record (RFC 4777 section 10, `IBMSENDCONFREC`): show why a bypass sign-on failed instead of only the sign-on screen. (Was → R-NET-6.) | No auto sign-on, so no bypass sign-on to explain (R-NET-7, D16). |
+| Recent connections | The start screens' "Recent" list and the recent connections kept (R-SSH-64; R-UI-41's and R-SQL-105's part; R-SSH-48's palette items). | The owner, 2026-12-18: favourites and all sessions are enough (D67). |
 | IDEA-42 | Edit a remote file locally: open a file from the SFTP panel (R-SSH-35) in the desktop's editor and upload it again when it is saved. | Built on the SFTP panel that rsync replaced (D48, D60). |
 
 Dropped requirements, as written:

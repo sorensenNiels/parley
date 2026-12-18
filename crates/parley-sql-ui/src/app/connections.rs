@@ -130,17 +130,6 @@ pub struct Editor {
 }
 
 impl Editor {
-    /// A new connection filled in with `draft`: a recent one not saved, to be saved (R-SQL-105).
-    pub fn open_new(draft: SqlConnection) -> Self {
-        Self {
-            index: None,
-            draft,
-            show_help: false,
-            message: None,
-            renamed: None,
-        }
-    }
-
     /// Opens on the saved connection at `index`, or on a new one.
     pub fn open(connections: &[SqlConnection], index: Option<usize>) -> Self {
         let connection = index.and_then(|i| connections.get(i));

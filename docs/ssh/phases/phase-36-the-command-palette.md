@@ -12,7 +12,7 @@ One box (Ctrl+Shift+P) for every host, session, tab and action. R-SSH-48.
 
 | ID | Requirement |
 |---|---|
-| R-SSH-48 | **The command palette** (2026-11-16). Ctrl+Shift+P (Cmd+Shift+P) opens a box over the window that finds, as one types and forgiving typos, saved sessions, `~/.ssh/config` hosts, open tabs, recent connections and every menu action, each with its shortcut; Enter runs the one chosen; recent ones first. |
+| R-SSH-48 | **The command palette** (2026-11-16). Ctrl+Shift+P (Cmd+Shift+P) opens a box over the window that finds, as one types and forgiving typos, saved sessions, `~/.ssh/config` hosts, open tabs, recent connections and every menu action, each with its shortcut; Enter runs the one chosen; recent ones first. *Recent connections removed 2026-12-18 (D67); the items chosen lately still come first.* |
 
 ## Verification
 

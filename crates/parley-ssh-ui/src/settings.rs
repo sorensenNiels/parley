@@ -69,8 +69,6 @@ pub struct Settings {
     pub bell: BellStyle,
     /// The palette's items chosen lately, newest first (R-SSH-48).
     pub palette_recent: Vec<String>,
-    /// The last connections made, newest first, without passwords (R-SSH-48).
-    pub recent: Vec<crate::sessions::SavedSession>,
     /// Programs on the server may set the clipboard (OSC 52, R-SSH-47); they can never read it.
     pub clipboard_from_server: bool,
     /// Open the tabs of last time on start (R-SSH-52, off by default), and those tabs.
@@ -128,7 +126,6 @@ impl Default for Settings {
             last_tabs: Vec::new(),
             clipboard_from_server: true,
             palette_recent: Vec::new(),
-            recent: Vec::new(),
             bell: BellStyle::Flash,
             all_sessions_open: false,
             transfers: Vec::new(),

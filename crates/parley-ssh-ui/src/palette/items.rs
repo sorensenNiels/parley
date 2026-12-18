@@ -119,16 +119,6 @@ impl ParleySshUi {
                 choice: Choice::ConfigHost(i),
             });
         }
-        for (i, s) in self.settings.recent.iter().enumerate() {
-            items.push(Item {
-                key: format!("recent:{}", s.address()),
-                kind: "Recent",
-                label: s.address(),
-                detail: String::new(),
-                shortcut: String::new(),
-                choice: Choice::Recent(i),
-            });
-        }
         for (i, s) in self.settings.snippets.iter().enumerate() {
             items.push(Item {
                 key: format!("snippet:{}", s.name),
@@ -185,13 +175,6 @@ impl ParleySshUi {
                     self.open_source(ctx, source, false);
                 }
             }
-            Choice::Recent(i) => {
-                if let Some((source, saved)) =
-                    recent_source(&self.settings.sessions, &self.settings.recent, i)
-                {
-                    self.open_source(ctx, source, saved);
-                }
-            }
         }
         if let Some(session) = self.active_session_mut() {
             session.focus_screen();
@@ -210,55 +193,4 @@ impl ParleySshUi {
         let pane = self.tabs[self.current].active;
         self.connect_pane(ctx, pane, source, saved);
     }
-}
-
-/// Keeps `source` first among the recent connections, at most ten, each address once (R-SSH-48); a saved session
-/// keeps its name, to be found again (R-SSH-64), any other is kept without one.
-pub fn remember_connection(recent: &mut Vec<SavedSession>, source: &SavedSession, saved: bool) {
-    let address = source.address();
-    recent.retain(|s| s.address() != address);
-    let name = if saved {
-        source.name.clone()
-    } else {
-        String::new()
-    };
-    recent.insert(
-        0,
-        SavedSession {
-            name,
-            ..source.clone()
-        },
-    );
-    recent.truncate(10);
-}
-
-/// The index of the saved session the recent connection `recent` was made with, while one is saved under its name;
-/// for one kept without a name (made otherwise, or before names were kept), the saved session at its address
-/// (R-SSH-64).
-pub fn recent_saved(sessions: &[SavedSession], recent: &SavedSession) -> Option<usize> {
-    if recent.name.is_empty() {
-        let address = recent.address();
-        return sessions.iter().position(|s| s.address() == address);
-    }
-    sessions.iter().position(|s| s.name == recent.name)
-}
-
-/// What recent connection `i` connects to, and whether that is a saved session: the saved one as it is now, else the
-/// connection as it was made, without a name (R-SSH-64).
-pub fn recent_source(
-    sessions: &[SavedSession],
-    recent: &[SavedSession],
-    i: usize,
-) -> Option<(SavedSession, bool)> {
-    let made = recent.get(i)?;
-    Some(match recent_saved(sessions, made) {
-        Some(saved) => (sessions[saved].clone(), true),
-        None => (
-            SavedSession {
-                name: String::new(),
-                ..made.clone()
-            },
-            false,
-        ),
-    })
 }

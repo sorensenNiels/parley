@@ -177,7 +177,7 @@ pub struct ParleyUi {
     groups_dialog: Option<groups::Dialog>,
     /// The start screen's search and quick connect (R-UI-41, R-UI-42).
     start: connect::Form,
-    /// A session not saved to connect to once the frame is done: quick connect's, or a recent one (R-UI-41).
+    /// A session not saved to connect to once the frame is done: quick connect's (R-UI-41).
     pending: Option<Profile>,
 }
 
@@ -365,7 +365,6 @@ impl ParleyUi {
             self.play(&mut connection.session(), &profile.run_macro);
         }
         self.connection = Some(connection);
-        self.remember_connection(&profile);
         self.current = Some(profile);
         self.online = false;
         self.closed = None;

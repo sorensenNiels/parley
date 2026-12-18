@@ -541,20 +541,6 @@ impl ParleySshUi {
                     session.favourite = !session.favourite;
                 }
             }
-            start::Choice::Recent(r) => {
-                if let Some((source, saved)) =
-                    palette::recent_source(&self.settings.sessions, &self.settings.recent, r)
-                {
-                    self.connect_pane(ctx, pane, source, saved);
-                }
-            }
-            start::Choice::RecentSave(r) => {
-                if let Some((session, false)) =
-                    palette::recent_source(&self.settings.sessions, &self.settings.recent, r)
-                {
-                    self.editor = Some(Editor::new(session, None));
-                }
-            }
             start::Choice::AllSessionsOpen(open) => self.settings.all_sessions_open = open,
             start::Choice::ConfigSave(i) => {
                 if let Some(host) = self.openssh.hosts().get(i) {

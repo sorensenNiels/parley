@@ -45,7 +45,6 @@ impl ParleySshUi {
         source: SavedSession,
         saved: bool,
     ) {
-        crate::palette::remember_connection(&mut self.settings.recent, &source, saved);
         let new = self.session_pane(ctx, source, saved);
         if let Some(tab) = self.tabs.get_mut(self.current)
             && let Some(slot) = tab.pane_mut(pane)
@@ -313,7 +312,6 @@ impl ParleySshUi {
         let mut shared = Vec::new();
         let lists = crate::start::Lists {
             sessions: &self.settings.sessions,
-            recent: &self.settings.recent,
             openssh: &self.openssh,
             all_open: self.settings.all_sessions_open,
         };

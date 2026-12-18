@@ -51,6 +51,6 @@
 | R-SSH-51 | Reconnect | [Phase 39](phases/phase-39-reconnect-and-restore.md) |
 | R-SSH-52 | Restore | [Phase 39](phases/phase-39-reconnect-and-restore.md) |
 | R-SSH-63 | Favourite sessions | [Phase 41](phases/phase-41-many-saved-sessions.md) |
-| R-SSH-64 | Recent connections on the start screen | [Phase 41](phases/phase-41-many-saved-sessions.md) |
+| R-SSH-64 | Recent connections on the start screen (removed, D67) | [Phase 41](phases/phase-41-many-saved-sessions.md) |
 | R-SSH-65 | A start screen for many sessions | [Phase 41](phases/phase-41-many-saved-sessions.md) |
 | R-SSH-62 | The user name asked when the session has none | [Between phases](phases/between-phases.md) |

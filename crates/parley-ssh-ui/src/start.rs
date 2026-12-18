@@ -1,7 +1,7 @@
 //! The start screen (R-SSH-2, R-SSH-11): the saved sessions with a search, the defaults, and a quick connect to a
 //! host, port and user name that is not saved; the hosts of `~/.ssh/config` below the saved sessions (R-SSH-42).
-//! For many sessions (R-SSH-65): the favourites first (R-SSH-63), the recent connections (R-SSH-64), the rest under
-//! headings that fold, a search at the top that the keyboard drives, and quick connect beside the list.
+//! For many sessions (R-SSH-65): the favourites first (R-SSH-63), the rest under headings that fold, a search at the
+//! top that the keyboard drives, and quick connect beside the list. No recent connections (D67).
 
 use egui::{Key, Ui};
 use parley_ssh_core::net::Target;
@@ -10,7 +10,6 @@ use parley_ui_egui::fuzzy::fit;
 use parley_ui_egui::theme;
 
 use crate::openssh;
-use crate::palette;
 use crate::sessions::{DEFAULT_SETTINGS, SavedSession};
 use crate::settings::Settings;
 
@@ -18,8 +17,6 @@ use parley_ui_egui::connect::list::{self, Clicked, Fold, Row, Star};
 
 /// From this many saved sessions and config hosts on, the list has a search field.
 const SEARCH_FROM: usize = 4;
-/// How many recent connections are listed (R-SSH-64).
-const RECENT_SHOWN: usize = 5;
 /// The config's hosts start folded when there are more than this and something is shown above them (R-SSH-65).
 const FOLD_FROM: usize = 10;
 
@@ -39,10 +36,6 @@ pub enum Choice {
     ConfigSave(usize),
     /// Mark the saved session at this index as a favourite, or no longer (R-SSH-63).
     Favourite(usize),
-    /// The recent connection at this index (R-SSH-64).
-    Recent(usize),
-    /// Keep the recent connection at this index, not a saved session, as one.
-    RecentSave(usize),
     /// Open or fold "All sessions", kept in the settings (R-SSH-65).
     AllSessionsOpen(bool),
 }
@@ -73,8 +66,6 @@ enum Entry {
     Session(usize),
     /// A host of `~/.ssh/config`.
     Host(usize),
-    /// A recent connection, and the saved session it was made with while that is still saved.
-    Recent(usize, Option<usize>),
 }
 
 impl Entry {
@@ -82,15 +73,11 @@ impl Entry {
     fn choice(self, clicked: Clicked) -> Option<Choice> {
         match (self, clicked) {
             (Self::Session(i), Clicked::Connect) => Some(Choice::Connect(i)),
-            (Self::Session(i) | Self::Recent(_, Some(i)), Clicked::Second) => Some(Choice::Edit(i)),
-            (Self::Session(i) | Self::Recent(_, Some(i)), Clicked::Star) => {
-                Some(Choice::Favourite(i))
-            }
+            (Self::Session(i), Clicked::Second) => Some(Choice::Edit(i)),
+            (Self::Session(i), Clicked::Star) => Some(Choice::Favourite(i)),
             (Self::Host(i), Clicked::Connect) => Some(Choice::ConfigConnect(i)),
             (Self::Host(i), Clicked::Second) => Some(Choice::ConfigSave(i)),
-            (Self::Recent(r, _), Clicked::Connect) => Some(Choice::Recent(r)),
-            (Self::Recent(r, None), Clicked::Second) => Some(Choice::RecentSave(r)),
-            (Self::Host(_) | Self::Recent(_, None), Clicked::Star) => None,
+            (Self::Host(_), Clicked::Star) => None,
         }
     }
 }
@@ -99,7 +86,6 @@ impl Entry {
 #[derive(Clone, Copy)]
 pub struct Lists<'a> {
     pub sessions: &'a [SavedSession],
-    pub recent: &'a [SavedSession],
     pub openssh: &'a openssh::Hosts,
     /// "All sessions" is open (R-SSH-65).
     pub all_open: bool,
@@ -117,7 +103,7 @@ impl Lists<'_> {
             selected,
         };
         Some(match entry {
-            Entry::Session(i) | Entry::Recent(_, Some(i)) => saved(self.sessions.get(i)?),
+            Entry::Session(i) => saved(self.sessions.get(i)?),
             Entry::Host(i) => {
                 let host = self.openssh.hosts().get(i)?;
                 Row {
@@ -129,14 +115,6 @@ impl Lists<'_> {
                     selected,
                 }
             }
-            Entry::Recent(r, None) => Row {
-                name: self.recent.get(r)?.address(),
-                address: "Not saved".to_owned(),
-                star: Star::None,
-                primary: "Connect",
-                second: "Save as session…",
-                selected,
-            },
         })
     }
 
@@ -334,7 +312,7 @@ impl Form {
     }
 }
 
-/// Without a search: the favourites, the recent connections, every other saved session and the config's hosts.
+/// Without a search: the favourites, every saved session and the config's hosts.
 fn sections(ui: &mut Ui, lists: Lists<'_>) -> Option<Choice> {
     let mut choice = None;
     let mut pick = |c: Option<Choice>| {
@@ -349,26 +327,16 @@ fn sections(ui: &mut Ui, lists: Lists<'_>) -> Option<Choice> {
         .copied()
         .filter(|&e| matches!(e, Entry::Session(i) if lists.sessions[i].favourite))
         .collect();
-    let recent: Vec<Entry> = lists
-        .recent
-        .iter()
-        .take(RECENT_SHOWN)
-        .enumerate()
-        .map(|(r, s)| Entry::Recent(r, palette::recent_saved(lists.sessions, s)))
-        .collect();
     if lists.sessions.is_empty() {
         ui.vertical_centered(|ui| theme::hint(ui, "No saved sessions yet."));
         ui.add_space(8.0);
     }
-    let mut above = false;
-    for (label, entries) in [("Favourites", &favourites), ("Recent", &recent)] {
-        if entries.is_empty() {
-            continue;
-        }
-        theme::section_label(ui, label);
-        pick(lists.rows(ui, entries, None, false));
+    // Favourites only while there are any (R-SSH-63).
+    let mut above = !favourites.is_empty();
+    if above {
+        theme::section_label(ui, "Favourites");
+        pick(lists.rows(ui, &favourites, None, false));
         ui.add_space(12.0);
-        above = true;
     }
     if !all.is_empty() {
         let open = list::all_open(lists.all_open, above);
@@ -583,7 +551,6 @@ mod tests {
         let openssh = openssh::Hosts::default();
         let lists = Lists {
             sessions,
-            recent: &[],
             openssh: &openssh,
             all_open: false,
         };
@@ -637,8 +604,9 @@ mod tests {
     }
 
     #[test]
-    fn a_click_in_a_row_chooses_what_the_row_stands_for_r_ssh_63_r_ssh_64() {
+    fn a_click_in_a_row_chooses_what_the_row_stands_for_r_ssh_63() {
         use Clicked::{Connect, Second, Star};
+        assert_eq!(Entry::Session(2).choice(Connect), Some(Choice::Connect(2)));
         assert_eq!(Entry::Session(2).choice(Star), Some(Choice::Favourite(2)));
         assert_eq!(Entry::Session(2).choice(Second), Some(Choice::Edit(2)));
         assert_eq!(
@@ -647,19 +615,5 @@ mod tests {
             "a config host has no star"
         );
         assert_eq!(Entry::Host(1).choice(Second), Some(Choice::ConfigSave(1)));
-        assert_eq!(
-            Entry::Recent(0, Some(3)).choice(Connect),
-            Some(Choice::Recent(0)),
-            "a recent saved session connects through the recent list"
-        );
-        assert_eq!(
-            Entry::Recent(0, Some(3)).choice(Star),
-            Some(Choice::Favourite(3))
-        );
-        assert_eq!(
-            Entry::Recent(4, None).choice(Second),
-            Some(Choice::RecentSave(4))
-        );
-        assert_eq!(Entry::Recent(4, None).choice(Star), None);
     }
 }
