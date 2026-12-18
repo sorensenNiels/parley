@@ -5,6 +5,7 @@
 
 use std::sync::LazyLock;
 
+use crate::text_size::Zoom;
 use egui::{Event, Key as PcKey, Modifiers};
 use parley_core::macros::{key_name_of, key_named};
 use parley_core::{Aid, Key};
@@ -210,6 +211,10 @@ pub enum Function {
     Sql,
     /// Start Parley SSH on the session's host (R-SSH-59), while the SSH add-on is on.
     Ssh,
+    /// The text larger, smaller, or following the window again (R-UI-46).
+    Size(Zoom),
+    /// The window takes the screen's size (R-UI-47).
+    FitWindow,
 }
 
 /// A way the selection grows from the keyboard (R-UI-36).
@@ -291,6 +296,10 @@ impl Function {
             Self::Shortcuts => "shortcuts".to_owned(),
             Self::Sql => "sql".to_owned(),
             Self::Ssh => "ssh".to_owned(),
+            Self::Size(Zoom::Larger) => "text-larger".to_owned(),
+            Self::Size(Zoom::Smaller) => "text-smaller".to_owned(),
+            Self::Size(Zoom::Follow) => "text-follows-window".to_owned(),
+            Self::FitWindow => "fit-window".to_owned(),
         }
     }
 
@@ -306,6 +315,10 @@ impl Function {
             "shortcuts" => Self::Shortcuts,
             "sql" => Self::Sql,
             "ssh" => Self::Ssh,
+            "text-larger" => Self::Size(Zoom::Larger),
+            "text-smaller" => Self::Size(Zoom::Smaller),
+            "text-follows-window" => Self::Size(Zoom::Follow),
+            "fit-window" => Self::FitWindow,
             _ => {
                 if let Some(name) = id.strip_prefix(RUN_MACRO) {
                     Self::RunMacro(name.to_owned())
@@ -344,6 +357,8 @@ impl Function {
             Self::Shortcuts => "Keyboard shortcuts".to_owned(),
             Self::Sql => "SQL window".to_owned(),
             Self::Ssh => "Parley SSH on the session's host".to_owned(),
+            Self::Size(zoom) => zoom.name().to_owned(),
+            Self::FitWindow => "Fit window to screen".to_owned(),
         }
     }
 
@@ -355,6 +370,10 @@ impl Function {
             (Self::CopyScreen, true) => Some("Cmd+C"),
             (Self::Paste, false) => Some("Ctrl+V"),
             (Self::Paste, true) => Some("Cmd+V"),
+            // R-UI-46: as a Mac's browsers zoom; Cmd is no 5250 key.
+            (Self::Size(Zoom::Larger), true) => Some("Cmd+Plus"),
+            (Self::Size(Zoom::Smaller), true) => Some("Cmd+Minus"),
+            (Self::Size(Zoom::Follow), true) => Some("Cmd+0"),
             (
                 Self::Key(_)
                 | Self::PasteText(_)
@@ -367,7 +386,9 @@ impl Function {
                 | Self::RunMacro(_)
                 | Self::Shortcuts
                 | Self::Sql
-                | Self::Ssh,
+                | Self::Ssh
+                | Self::Size(_)
+                | Self::FitWindow,
                 _,
             ) => None,
         }
@@ -403,6 +424,10 @@ pub fn groups(macros: Option<&[String]>, tools: &[Function]) -> Vec<(&'static st
                 Function::Select(Toward::Right),
                 Function::HistoryBack,
                 Function::HistoryForward,
+                Function::Size(Zoom::Larger),
+                Function::Size(Zoom::Smaller),
+                Function::Size(Zoom::Follow),
+                Function::FitWindow,
                 Function::Shortcuts,
             ],
         ),
@@ -470,6 +495,9 @@ static BUILT_IN: LazyLock<KeyMap> = LazyLock::new(|| {
         ("Shift+ArrowDown", "select-down"),
         ("Shift+ArrowLeft", "select-left"),
         ("Shift+ArrowRight", "select-right"),
+        ("Ctrl+Shift+ArrowUp", "text-larger"),
+        ("Ctrl+Shift+ArrowDown", "text-smaller"),
+        ("Ctrl+0", "text-follows-window"),
     ]
     .iter()
     .map(|(k, f)| ((*k).to_owned(), (*f).to_owned()))
@@ -635,7 +663,11 @@ impl KeyInput {
                     ..
                 } => {
                     other_input = true;
-                    functions.extend(map.function_for(Chord::press(*key, *modifiers)));
+                    if let Some(zoom) = mac_zoom(*key, *modifiers) {
+                        functions.push(Function::Size(zoom));
+                    } else {
+                        functions.extend(map.function_for(Chord::press(*key, *modifiers)));
+                    }
                 }
                 Event::Copy => {
                     other_input = true;
@@ -649,6 +681,19 @@ impl KeyInput {
             functions.extend(map.function_for(Chord::CtrlAlone));
         }
         functions
+    }
+}
+
+/// Cmd+Plus (or Cmd+=), Cmd+Minus and Cmd+0 on macOS, which no map can change (R-UI-46).
+fn mac_zoom(key: PcKey, modifiers: Modifiers) -> Option<Zoom> {
+    if !modifiers.mac_cmd {
+        return None;
+    }
+    match key {
+        PcKey::Plus | PcKey::Equals => Some(Zoom::Larger),
+        PcKey::Minus => Some(Zoom::Smaller),
+        PcKey::Num0 => Some(Zoom::Follow),
+        _ => None,
     }
 }
 
@@ -793,6 +838,53 @@ mod tests {
                 k(Key::Char('e')),
             ]
         );
+    }
+
+    #[test]
+    fn the_text_size_keys_leave_field_plus_and_minus_alone_r_ui_46() {
+        let ctrl_shift = Modifiers::CTRL.plus(Modifiers::SHIFT);
+        assert_eq!(
+            keys_for(&[press(PcKey::ArrowUp, ctrl_shift)]),
+            [Function::Size(Zoom::Larger)]
+        );
+        assert_eq!(
+            keys_for(&[press(PcKey::ArrowDown, ctrl_shift)]),
+            [Function::Size(Zoom::Smaller)]
+        );
+        assert_eq!(
+            keys_for(&[press(PcKey::Num0, Modifiers::CTRL)]),
+            [Function::Size(Zoom::Follow)]
+        );
+        assert_eq!(
+            keys_for(&[press(PcKey::Plus, Modifiers::CTRL)]),
+            key(Key::FieldPlus)
+        );
+        assert_eq!(
+            keys_for(&[press(PcKey::Minus, Modifiers::CTRL)]),
+            key(Key::FieldMinus)
+        );
+    }
+
+    #[test]
+    fn cmd_plus_minus_and_0_change_the_text_size_on_a_mac_r_ui_46() {
+        let cmd = Modifiers::MAC_CMD.plus(Modifiers::COMMAND);
+        assert_eq!(
+            keys_for(&[press(PcKey::Equals, cmd)]),
+            [Function::Size(Zoom::Larger)]
+        );
+        assert_eq!(
+            keys_for(&[press(PcKey::Minus, cmd)]),
+            [Function::Size(Zoom::Smaller)]
+        );
+        assert_eq!(
+            keys_for(&[press(PcKey::Num0, cmd)]),
+            [Function::Size(Zoom::Follow)]
+        );
+        assert_eq!(
+            Function::Size(Zoom::Larger).system_key(true),
+            Some("Cmd+Plus")
+        );
+        assert_eq!(Function::Size(Zoom::Larger).system_key(false), None);
     }
 
     #[test]

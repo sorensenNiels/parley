@@ -9,6 +9,7 @@ use parley_core::{Key, MacroState};
 use crate::icons;
 use crate::keymap::{Function, KeyMap};
 use crate::profile::Profile;
+use crate::text_size::Zoom;
 use crate::theme;
 
 /// Which program the UI is: Parley, Parley SQL, the SQL window on its own (R-SQL-45), or Parley SSH (D41).
@@ -72,6 +73,10 @@ pub enum Action {
     DisplayMessages,
     /// Tools ▸ Macros…
     Macros,
+    /// View ▸ Larger text, Smaller text, Text follows the window (R-UI-46, R-UI-48).
+    Size(Zoom),
+    /// View ▸ Fit window to screen (R-UI-47, R-UI-48).
+    FitWindow,
 }
 
 /// What the Tools menu shows about macros: the session's macro state (`None` when not
@@ -102,6 +107,8 @@ pub struct Header<'a> {
     /// The keyboard map in use, for the keys the menus show.
     pub map: &'a KeyMap,
     pub mac: bool,
+    /// While a session's screen is shown: whether its text follows the window (R-UI-45, R-UI-48).
+    pub size_follows: Option<bool>,
 }
 
 impl std::fmt::Debug for Header<'_> {
@@ -132,7 +139,7 @@ pub fn menu_bar(ui: &mut Ui, header: &Header<'_>) -> Option<Action> {
         brand(ui, header.logo, Program::Parley);
         let tools = header.macros.is_some() || header.sql || header.ssh;
         // Tools, last, only while it has items.
-        let menus = [file_menu, edit_menu, tools_menu];
+        let menus = [file_menu, edit_menu, view_menu, tools_menu];
         for menu in menus.into_iter().take(menus.len() - usize::from(!tools)) {
             if let Some(chosen) = menu(ui, header) {
                 action = Some(chosen);
@@ -290,6 +297,43 @@ fn edit_menu(ui: &mut Ui, header: &Header<'_>) -> Option<Action> {
         let history = (icons::CARET_LEFT, "Screen history");
         if item(ui, header, on, history, Some(&Function::HistoryBack)) {
             action = Some(Action::ScreenHistory);
+        }
+    });
+    action
+}
+
+/// View (R-UI-48): the text's size and the window's (R-UI-46, R-UI-47).
+fn view_menu(ui: &mut Ui, header: &Header<'_>) -> Option<Action> {
+    let mut action = None;
+    ui.menu_button("View", |ui| {
+        let on = header.size_follows.is_some();
+        let follows = header.size_follows == Some(true);
+        for (zoom, icon) in [
+            (Zoom::Larger, icons::MAGNIFYING_GLASS_PLUS),
+            (Zoom::Smaller, icons::MAGNIFYING_GLASS_MINUS),
+        ] {
+            if item(
+                ui,
+                header,
+                on,
+                (icon, zoom.name()),
+                Some(&Function::Size(zoom)),
+            ) {
+                action = Some(Action::Size(zoom));
+            }
+        }
+        let name = Zoom::Follow.name();
+        let mut button = icons::button(icons::CORNERS_OUT, name).selected(follows);
+        if let Some(key) = header.key(&Function::Size(Zoom::Follow)) {
+            button = button.shortcut_text(key);
+        }
+        if icons::add_named(ui, on, button, name).clicked() {
+            action = Some(Action::Size(Zoom::Follow));
+        }
+        ui.separator();
+        let fit = (icons::FRAME_CORNERS, "Fit window to screen");
+        if item(ui, header, on, fit, Some(&Function::FitWindow)) {
+            action = Some(Action::FitWindow);
         }
     });
     action

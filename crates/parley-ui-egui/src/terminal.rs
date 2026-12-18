@@ -35,9 +35,14 @@ use parley_core::session::History;
 use parley_core::{CodePage, Color, Key, Session};
 
 use crate::keymap::{Function, KeyInput, KeyMap, PasteBreaks, Pasted, Toward, pasted};
+use crate::text_size::{Fitted, TextSize, Zoom};
 
 /// What the operator has on the screen beside the session: the find bar and the selection.
 #[derive(Debug, Default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "settings handed over from `Settings`, each on its own"
+)]
 pub struct View {
     pub find: Option<FindBar>,
     /// The colours to draw in (R-UI-23): the session's scheme, or the settings'.
@@ -51,6 +56,14 @@ pub struct View {
     /// The cursor's shape, and whether it blinks (R-UI-28).
     pub cursor: CursorShape,
     pub cursor_blink: bool,
+    /// How large the text is drawn (R-UI-45).
+    pub text_size: TextSize,
+    /// Ctrl+mouse wheel over the screen changes the text size (R-UI-46).
+    pub wheel_zoom: bool,
+    /// What the last frame drew, for the text size's keys and the window's size (R-UI-46, R-UI-47).
+    pub fitted: Option<Fitted>,
+    /// Wheel turned with Ctrl, not yet a whole step (R-UI-46).
+    wheel: f32,
     /// When the operator last pressed a key (egui's clock): a blinking cursor stays on while
     /// typing (R-UI-28).
     last_key: f64,
@@ -109,6 +122,40 @@ impl Selection {
 
 impl View {
     /// The host sounded the alarm at `now` (egui's clock): flash the border (R-UI-25).
+    /// Ctrl (Cmd on macOS) with the mouse wheel: a step larger or smaller a notch (R-UI-46). A touchpad's
+    /// smooth scrolling counts a step each 50 points.
+    fn wheel_steps(&mut self, ui: &Ui) -> Vec<Function> {
+        let turned: f32 = ui.input(|i| {
+            i.events
+                .iter()
+                .filter_map(|e| match e {
+                    egui::Event::MouseWheel {
+                        unit,
+                        delta,
+                        modifiers,
+                        ..
+                    } if modifiers.ctrl || modifiers.command => Some(match unit {
+                        egui::MouseWheelUnit::Point => delta.y / 50.0,
+                        egui::MouseWheelUnit::Line | egui::MouseWheelUnit::Page => delta.y,
+                    }),
+                    _ => None,
+                })
+                .sum()
+        });
+        self.wheel += turned;
+        let mut steps = Vec::new();
+        while self.wheel.abs() >= 1.0 {
+            let zoom = if self.wheel > 0.0 {
+                Zoom::Larger
+            } else {
+                Zoom::Smaller
+            };
+            self.wheel -= self.wheel.signum();
+            steps.push(Function::Size(zoom));
+        }
+        steps
+    }
+
     pub fn flash(&mut self, now: f64) {
         self.flash_until = now + FLASH;
     }
@@ -300,7 +347,14 @@ pub fn show(
     let (response, painter) = ui.allocate_painter(ui.available_size(), Sense::click_and_drag());
     let size = view.shown(session).size();
     let (rows, columns) = (usize::from(size.rows()), usize::from(size.columns()));
-    let grid = Grid::fit(ui.ctx(), response.rect, rows, columns);
+    let grid = Grid::fit(ui.ctx(), response.rect, rows, columns, view.text_size);
+    view.fitted = Some(Fitted {
+        window: ui.input(crate::text_size::window_size),
+        ..grid.fitted(response.rect.size())
+    });
+    if view.wheel_zoom && response.hovered() {
+        asked.extend(view.wheel_steps(ui));
+    }
 
     if grab_focus || ui.memory(|m| m.focused().is_none()) {
         response.request_focus();
@@ -385,7 +439,9 @@ fn live_keys(
             | Function::RunMacro(_)
             | Function::Shortcuts
             | Function::Sql
-            | Function::Ssh) => {
+            | Function::Ssh
+            | Function::Size(_)
+            | Function::FitWindow) => {
                 asked.push(other);
             }
         }
@@ -409,7 +465,11 @@ fn browse_keys(
             Function::CopyTable => ui.ctx().copy_text(view.table_text(session)),
             Function::Find => view.open_find(),
             Function::Select(toward) => view.grow(toward, view.shown(session)),
-            other @ (Function::Shortcuts | Function::Sql | Function::Ssh) => asked.push(other),
+            other @ (Function::Shortcuts
+            | Function::Sql
+            | Function::Ssh
+            | Function::Size(_)
+            | Function::FitWindow) => asked.push(other),
             // Keys, pastes and macros would reach the host.
             Function::Key(_)
             | Function::PasteText(_)
@@ -745,6 +805,50 @@ struct Grid {
     rows: usize,
     columns: usize,
     font: FontId,
+    /// The largest size that fits the space, in points (R-UI-45).
+    largest: f32,
+}
+
+/// The smallest and largest sizes the screen is drawn at, in points: below the smallest it is cut.
+const DRAWN: std::ops::RangeInclusive<f32> = 6.0..=64.0;
+
+/// One position's size in `font`.
+fn cell_size(ctx: &egui::Context, font: &FontId) -> Vec2 {
+    ctx.fonts_mut(|f| Vec2::new(f.glyph_width(font, 'M'), f.row_height(font)))
+}
+
+/// The screen's size at `points`, in the terminal font (R-UI-46, R-UI-47).
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "rows and columns are at most 132"
+)]
+pub fn grid_size(ctx: &egui::Context, points: f32, rows: usize, columns: usize) -> Vec2 {
+    let cell = cell_size(ctx, &crate::fonts::terminal_font(ctx, points));
+    Vec2::new(cell.x * columns as f32, cell.y * rows as f32)
+}
+
+/// The largest size, in half points, at which the screen fits `space` (R-UI-1, R-UI-45). Measured, not only
+/// scaled: a window fitted to the screen (R-UI-47) then draws it at the same size again.
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "rows and columns are at most 132"
+)]
+fn largest_fitting(ctx: &egui::Context, space: Vec2, rows: usize, columns: usize) -> f32 {
+    let fits = |points: f32| {
+        let grid = grid_size(ctx, points, rows, columns);
+        grid.x <= space.x + 0.01 && grid.y <= space.y + 0.01
+    };
+    let reference = cell_size(ctx, &crate::fonts::terminal_font(ctx, 16.0));
+    let scale =
+        (space.x / (reference.x * columns as f32)).min(space.y / (reference.y * rows as f32));
+    let mut size = ((16.0 * scale * 2.0).floor() / 2.0).clamp(*DRAWN.start(), *DRAWN.end());
+    while size + 0.5 <= *DRAWN.end() && fits(size + 0.5) {
+        size += 0.5;
+    }
+    while size - 0.5 >= *DRAWN.start() && !fits(size) {
+        size -= 0.5;
+    }
+    size
 }
 
 impl Grid {
@@ -752,16 +856,11 @@ impl Grid {
         clippy::cast_precision_loss,
         reason = "rows and columns are at most 132"
     )]
-    fn fit(ctx: &egui::Context, space: Rect, rows: usize, columns: usize) -> Self {
-        let measure = |font: &FontId| {
-            ctx.fonts_mut(|f| Vec2::new(f.glyph_width(font, 'M'), f.row_height(font)))
-        };
-        let reference = measure(&crate::fonts::terminal_font(ctx, 16.0));
-        let scale = (space.width() / (reference.x * columns as f32))
-            .min(space.height() / (reference.y * rows as f32));
-        let size = ((16.0 * scale * 2.0).floor() / 2.0).clamp(6.0, 64.0);
-        let font = crate::fonts::terminal_font(ctx, size);
-        let cell_size = measure(&font);
+    fn fit(ctx: &egui::Context, space: Rect, rows: usize, columns: usize, size: TextSize) -> Self {
+        let largest = largest_fitting(ctx, space.size(), rows, columns);
+        let shown = size.points().map_or(largest, |chosen| chosen.min(largest));
+        let font = crate::fonts::terminal_font(ctx, shown);
+        let cell_size = cell_size(ctx, &font);
         let grid_size = Vec2::new(cell_size.x * columns as f32, cell_size.y * rows as f32);
         let origin = space.center() - grid_size / 2.0;
         Self {
@@ -770,6 +869,27 @@ impl Grid {
             rows,
             columns,
             font,
+            largest,
+        }
+    }
+
+    /// What it drew, in `space` (R-UI-46, R-UI-47).
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "rows and columns are at most 132"
+    )]
+    fn fitted(&self, space: Vec2) -> Fitted {
+        Fitted {
+            shown: self.font.size,
+            largest: self.largest,
+            space,
+            window: Vec2::ZERO,
+            grid: Vec2::new(
+                self.cell_size.x * self.columns as f32,
+                self.cell_size.y * self.rows as f32,
+            ),
+            rows: self.rows,
+            columns: self.columns,
         }
     }
 
@@ -850,6 +970,96 @@ mod tests {
     fn screen_text(harness: &Harness<'static, State>) -> String {
         let (session, _, view) = harness.state();
         view.shown(session).text(session.code_page())
+    }
+
+    #[test]
+    fn a_chosen_size_is_drawn_or_the_largest_that_fits_r_ui_45() {
+        let mut harness = harness_with(crate::test_support::session_showing("æøå"));
+        harness.run();
+        let largest = harness.state().2.fitted.expect("drawn").largest;
+        assert!(largest > 10.0, "{largest}");
+        harness.state_mut().2.text_size = TextSize::Chosen(10);
+        harness.run();
+        let fitted = harness.state().2.fitted.expect("drawn");
+        assert!((fitted.shown - 10.0).abs() < f32::EPSILON);
+        assert!(
+            fitted.grid.x < fitted.space.x,
+            "centred, with room around it"
+        );
+        harness.state_mut().2.text_size = TextSize::Chosen(36);
+        harness.run();
+        let fitted = harness.state().2.fitted.expect("drawn");
+        assert!((fitted.shown - largest).abs() < f32::EPSILON, "never cut");
+    }
+
+    #[test]
+    fn a_space_the_size_of_the_screen_draws_it_at_the_same_size_again_r_ui_47() {
+        let harness = harness_with(Session::new(parley_core::SessionConfig::default()));
+        for (width, height) in [(900.0, 500.0), (1234.0, 777.0), (640.0, 300.0)] {
+            let space = Rect::from_min_size(Pos2::ZERO, Vec2::new(width, height));
+            let grid = Grid::fit(&harness.ctx, space, 27, 132, TextSize::Follows);
+            let fitted = grid.fitted(space.size());
+            let exact = Rect::from_min_size(Pos2::ZERO, fitted.grid);
+            let again = Grid::fit(&harness.ctx, exact, 27, 132, TextSize::Follows);
+            assert!(
+                (again.font.size - grid.font.size).abs() < f32::EPSILON,
+                "{width}×{height}: {} then {}",
+                grid.font.size,
+                again.font.size
+            );
+        }
+    }
+
+    #[test]
+    fn ctrl_and_the_mouse_wheel_ask_for_larger_and_smaller_text_r_ui_46() {
+        type Asked = (Session, KeyInput, View, Vec<Function>);
+        let mut view = View {
+            wheel_zoom: true,
+            ..View::default()
+        };
+        view.text_size = TextSize::Follows;
+        let mut harness = Harness::builder()
+            .with_size(egui::vec2(900.0, 500.0))
+            .build_ui_state(
+                |ui, (session, input, view, asked): &mut Asked| {
+                    asked.extend(show(ui, session, input, KeyMap::built_in(), false, view));
+                },
+                (
+                    crate::test_support::session_showing("Hello"),
+                    KeyInput::default(),
+                    view,
+                    Vec::new(),
+                ),
+            );
+        harness.hover_at(egui::pos2(450.0, 250.0));
+        harness.run();
+        let wheel = |lines: f32, modifiers: egui::Modifiers| egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Line,
+            delta: egui::vec2(0.0, lines),
+            phase: egui::TouchPhase::Move,
+            modifiers,
+            source: egui::MouseWheelSource::Wheel,
+        };
+        harness.event(wheel(1.0, egui::Modifiers::CTRL));
+        harness.run();
+        harness.event(wheel(-2.0, egui::Modifiers::CTRL));
+        harness.run();
+        harness.event(wheel(3.0, egui::Modifiers::NONE));
+        harness.run();
+        assert_eq!(
+            harness.state().3,
+            [
+                Function::Size(Zoom::Larger),
+                Function::Size(Zoom::Smaller),
+                Function::Size(Zoom::Smaller)
+            ],
+            "a step a notch with Ctrl; none without"
+        );
+        harness.state_mut().3.clear();
+        harness.state_mut().2.wheel_zoom = false;
+        harness.event(wheel(1.0, egui::Modifiers::CTRL));
+        harness.run();
+        assert!(harness.state().3.is_empty(), "the setting is off");
     }
 
     #[test]
@@ -976,7 +1186,7 @@ mod tests {
     /// The centre of a position on the screen, from the grid the widget fits.
     fn cell_centre(harness: &Harness<'static, State>, row: usize, column: usize) -> Pos2 {
         let rect = harness.get_by_role(egui::accesskit::Role::Terminal).rect();
-        Grid::fit(&harness.ctx, rect, 24, 80)
+        Grid::fit(&harness.ctx, rect, 24, 80, TextSize::Follows)
             .cell(row, column)
             .center()
     }

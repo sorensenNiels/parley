@@ -21,11 +21,13 @@ pub const CARET_RIGHT: &str = "\u{E13A}";
 pub const CHECK_CIRCLE: &str = "\u{E184}";
 pub const CLIPBOARD: &str = "\u{E196}";
 pub const COPY: &str = "\u{E1CA}";
+pub const CORNERS_OUT: &str = "\u{E1CE}";
 pub const DATABASE: &str = "\u{E1DE}";
 pub const DOWNLOAD_SIMPLE: &str = "\u{E20C}";
 pub const ENVELOPE: &str = "\u{E218}";
 pub const ERASER: &str = "\u{E21E}";
 pub const EXPORT: &str = "\u{EAF0}";
+pub const FRAME_CORNERS: &str = "\u{E626}";
 pub const GEAR: &str = "\u{E272}";
 pub const HOURGLASS: &str = "\u{E2B8}";
 pub const INFO: &str = "\u{E2CE}";
@@ -34,6 +36,8 @@ pub const LIGHTNING: &str = "\u{E2DE}";
 pub const LIST: &str = "\u{E2F2}";
 pub const LOCK: &str = "\u{E308}";
 pub const MAGNIFYING_GLASS: &str = "\u{E30C}";
+pub const MAGNIFYING_GLASS_MINUS: &str = "\u{E30E}";
+pub const MAGNIFYING_GLASS_PLUS: &str = "\u{E310}";
 pub const PENCIL: &str = "\u{E3B4}";
 pub const PLAY: &str = "\u{E3D0}";
 pub const PLUGS_CONNECTED: &str = "\u{EB5A}";
@@ -52,7 +56,7 @@ pub const UPLOAD_SIMPLE: &str = "\u{E4C0}";
 
 /// Every icon above, for the test that the font has them.
 #[cfg(test)]
-pub const ALL: [&str; 39] = [
+pub const ALL: [&str; 43] = [
     ARROWS_CLOCKWISE,
     ARROW_DOWN,
     ARROW_UP,
@@ -64,11 +68,13 @@ pub const ALL: [&str; 39] = [
     CHECK_CIRCLE,
     CLIPBOARD,
     COPY,
+    CORNERS_OUT,
     DATABASE,
     DOWNLOAD_SIMPLE,
     ENVELOPE,
     ERASER,
     EXPORT,
+    FRAME_CORNERS,
     GEAR,
     HOURGLASS,
     INFO,
@@ -77,6 +83,8 @@ pub const ALL: [&str; 39] = [
     LIST,
     LOCK,
     MAGNIFYING_GLASS,
+    MAGNIFYING_GLASS_MINUS,
+    MAGNIFYING_GLASS_PLUS,
     PENCIL,
     PLAY,
     PLUGS_CONNECTED,

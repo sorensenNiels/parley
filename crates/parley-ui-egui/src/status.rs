@@ -41,6 +41,8 @@ pub struct Status<'a> {
     pub color: crate::session_color::SessionColor,
     /// A kept screen is shown, or Ctrl+Page Up found none (R-UI-38).
     pub history: Option<crate::terminal::HistoryStatus>,
+    /// The text's size, for a while after it changed or a change was refused (R-UI-46).
+    pub size_note: Option<String>,
 }
 
 /// What was clicked in the status bar.
@@ -220,6 +222,9 @@ fn left(ui: &mut Ui, status: &Status<'_>) -> Option<StatusAction> {
             ui.label(RichText::new("No screen kept yet").color(p.muted));
         }
         None => {}
+    }
+    if let Some(note) = &status.size_note {
+        ui.label(RichText::new(note).color(p.muted));
     }
     // R-KEY-11: the keys waiting for the host to finish.
     let ahead = session.typed_ahead();
@@ -537,6 +542,7 @@ mod tests {
                         clock: &clock,
                         color: crate::session_color::SessionColor::default(),
                         history: None,
+                        size_note: None,
                     };
                     if let Some(action) = status_bar(ui, &status) {
                         *clicked = Some(action);

@@ -24,6 +24,7 @@ mod start;
 pub mod status;
 mod tabs;
 mod terminal;
+pub mod text_size;
 /// The find bar, which Parley SSH's find in the scrollback uses too (R-SSH-24).
 pub mod find {
     pub use crate::terminal::{
@@ -164,6 +165,12 @@ pub struct ParleyUi {
     ssh_starter: Option<Starter>,
     /// Plays the alarm's beep (R-UI-25); without one (tests), the alarm only flashes.
     beep: Option<AlarmSound>,
+    /// The window's size, frame by frame, to fit it once the user's resize ends (R-UI-47).
+    size_watch: text_size::Watch,
+    /// The text size and "Window fits the screen" last frame: a change fits the window (R-UI-47).
+    size_seen: (text_size::TextSize, bool),
+    /// What the status bar says after a size change, until when (R-UI-46).
+    size_note: Option<(text_size::Note, f64)>,
     /// Every session's tab (R-UI-33); the front one's slot is a placeholder, its state being in the fields
     /// above. One tab: no tab bar.
     tabs: Vec<tabs::Tab>,
@@ -222,6 +229,9 @@ impl ParleyUi {
             ssh_notice: None,
             ssh_starter: None,
             beep: None,
+            size_watch: text_size::Watch::default(),
+            size_seen: (text_size::TextSize::Follows, false),
+            size_note: None,
             tabs: vec![tabs::Tab::default()],
             active: 0,
             closing_tab: None,
@@ -413,7 +423,12 @@ impl ParleyUi {
             clock: &self.clock,
             color: self.current.as_ref().map(|p| p.color).unwrap_or_default(),
             history: self.view.history_status(ui.input(|i| i.time)),
+            size_note: self.size_note(ui.input(|i| i.time)),
         };
+        if status.size_note.is_some() {
+            ui.ctx()
+                .request_repaint_after(std::time::Duration::from_millis(250));
+        }
         if status.history == Some(terminal::HistoryStatus::NoneKept) {
             ui.ctx()
                 .request_repaint_after(std::time::Duration::from_millis(500));
@@ -481,6 +496,7 @@ impl ParleyUi {
         settings::Dialog::open(ctx, &self.settings)
             .with_keyboard(&self.keyboard_map().name, macros, self.tool_functions())
             .without_addons(missing)
+            .with_shown_size(self.view.fitted.map(|f| f.shown))
     }
 
     /// The functions of the Tools add-ons that are on, which can have a key (R-SQL-6, R-SSH-59).
@@ -518,6 +534,7 @@ impl ParleyUi {
             self.session_over(ui.ctx());
         }
         self.guard_exit(ui.ctx());
+        self.follow_window(ui.ctx(), self.connection.is_some());
 
         let connection = self.connection.take();
         let link = connection.as_ref().map(Connection::state);
@@ -556,6 +573,8 @@ impl ParleyUi {
         self.view.cursor = self.settings.cursor;
         self.view.paste_breaks = self.settings.paste_breaks;
         self.view.cursor_blink = self.settings.cursor_blink;
+        self.view.text_size = self.settings.screen_text;
+        self.view.wheel_zoom = self.settings.wheel_zoom;
         if let Some(session) = session.as_deref_mut() {
             session.set_type_ahead(self.settings.type_ahead);
             session.set_screens_kept(self.settings.screens_kept);
@@ -569,6 +588,15 @@ impl ParleyUi {
         let asked = self.central_panel(ui, session.as_deref_mut(), &mut actions);
 
         let next = self.carry_out(ui.ctx(), actions, session.as_deref_mut());
+        let (sizing, asked): (Vec<_>, Vec<_>) = asked
+            .into_iter()
+            .partition(|f| matches!(f, Function::Size(_) | Function::FitWindow));
+        for function in sizing {
+            match function {
+                Function::Size(zoom) => self.zoom(ui.ctx(), zoom),
+                _ => self.fit_window(ui.ctx()),
+            }
+        }
         if let Some(session) = session.as_deref_mut() {
             self.carry_out_keys(asked, session);
         }
@@ -718,6 +746,7 @@ impl ParleyUi {
                         terminal::show(ui, session, &mut self.key_input, map, grab, &mut self.view);
                 });
         } else {
+            self.view.fitted = None;
             CentralPanel::default().show(ui, |ui| self.start_screen(ui, actions));
         }
         asked
@@ -806,6 +835,9 @@ impl ParleyUi {
             ssh: self.addon_on(AddOn::Ssh),
             map: self.keyboard_map(),
             mac: is_mac(ui.ctx()),
+            size_follows: session
+                .and(self.view.fitted)
+                .map(|_| self.settings.screen_text == text_size::TextSize::Follows),
         };
         Panel::top("menu_bar")
             .frame(frame)
@@ -851,6 +883,14 @@ impl ParleyUi {
                     }
                 }
                 Action::Find => self.view.open_find(),
+                Action::Size(zoom) => {
+                    self.zoom(ctx, zoom);
+                    self.focus_terminal = true;
+                }
+                Action::FitWindow => {
+                    self.fit_window(ctx);
+                    self.focus_terminal = true;
+                }
                 Action::ScreenHistory => {
                     if let Some(s) = session.as_deref() {
                         self.view.history_back(s, ctx.input(|i| i.time));
@@ -1179,7 +1219,10 @@ impl ParleyUi {
                 | Function::Select(_)
                 | Function::HistoryBack
                 | Function::HistoryForward
-                | Function::Paste => {}
+                | Function::Paste
+                // Done before the keys, in `ui`.
+                | Function::Size(_)
+                | Function::FitWindow => {}
             }
         }
     }
@@ -2005,9 +2048,22 @@ mod tests {
     }
 
     #[test]
-    fn there_is_no_view_menu_r_ui_27() {
-        let harness = app_with(Vec::new());
-        assert!(harness.query_by_label("View").is_none());
+    fn the_view_menu_holds_the_text_size_not_the_shortcut_sheet_r_ui_48_r_ui_27() {
+        let mut harness = app_with(Vec::new());
+        harness.get_by_label("View").click();
+        harness.run();
+        for item in [
+            "Larger text",
+            "Smaller text",
+            "Text follows the window",
+            "Fit window to screen",
+        ] {
+            assert!(
+                egui_kittest::kittest::NodeT::accesskit_node(&harness.get_by_label(item))
+                    .is_disabled(),
+                "{item} on the start screen"
+            );
+        }
         assert!(harness.query_by_label("Keyboard shortcuts").is_none());
     }
 
@@ -2043,6 +2099,7 @@ mod tests {
                         clock: &clock,
                         color: SessionColor::None,
                         history: None,
+                        size_note: None,
                     },
                 );
             })
@@ -2993,6 +3050,161 @@ mod tests {
         }
         harness.run();
         (harness, host)
+    }
+
+    /// The text size the screen was drawn at last.
+    fn shown_size(harness: &Harness<'static, ParleyUi>) -> f32 {
+        harness.state().view.fitted.expect("a screen drawn").shown
+    }
+
+    #[test]
+    fn the_terminal_page_chooses_the_text_size_and_the_window_settings_r_ui_45() {
+        let mut harness = app_with(Vec::new());
+        harness.get_by_label("Settings").click();
+        harness.run();
+        harness.get_by_label("Terminal").click();
+        harness.run();
+        assert!(
+            harness.query_by_label("Size").is_none(),
+            "follows the window"
+        );
+        // Screen size is the page's last group, below the dialog's fold.
+        harness.get_by_label("Chosen").scroll_to_me();
+        harness.run();
+        harness.get_by_label("Chosen").click();
+        harness.run();
+        harness.get_by_label("Size");
+        harness.get_by_label("Window fits the screen").click();
+        harness.run();
+        harness.get_by_label("Save").click();
+        harness.run();
+        // No screen shown yet: it starts at 14 points.
+        assert_eq!(
+            harness.state().settings().screen_text,
+            text_size::TextSize::Chosen(text_size::FIRST_CHOSEN)
+        );
+        assert!(!harness.state().settings().window_fits_screen);
+    }
+
+    #[test]
+    fn the_size_keys_step_a_point_and_the_status_bar_says_so_r_ui_46() {
+        let (mut harness, _host) = connected_app();
+        let follows = shown_size(&harness);
+        let ctrl_shift = egui::Modifiers::CTRL | egui::Modifiers::SHIFT;
+        harness.key_press_modifiers(ctrl_shift, egui::Key::ArrowDown);
+        harness.run();
+        let smaller = follows.ceil() - 1.0;
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "a size in points"
+        )]
+        let smaller_pt = smaller as u8;
+        assert_eq!(
+            harness.state().settings.screen_text,
+            text_size::TextSize::Chosen(smaller_pt)
+        );
+        assert!((shown_size(&harness) - smaller).abs() < f32::EPSILON);
+        harness.get_by_label_contains(&format!("Text {smaller_pt} pt · 24 × 80"));
+        harness.key_press_modifiers(ctrl_shift, egui::Key::ArrowDown);
+        harness.run();
+        harness.key_press_modifiers(ctrl_shift, egui::Key::ArrowUp);
+        harness.run();
+        assert_eq!(
+            harness.state().settings.screen_text,
+            text_size::TextSize::Chosen(smaller_pt),
+            "one down and one up"
+        );
+        harness.key_press_modifiers(egui::Modifiers::CTRL, egui::Key::Num0);
+        harness.run();
+        assert_eq!(
+            harness.state().settings.screen_text,
+            text_size::TextSize::Follows
+        );
+        harness.get_by_label_contains("Text follows the window");
+    }
+
+    #[test]
+    fn larger_text_than_the_window_holds_is_refused_and_said_r_ui_46() {
+        let (mut harness, _host) = connected_app();
+        // The window may not grow, and the text already fills it.
+        harness.state_mut().settings.window_fits_screen = false;
+        harness.run();
+        harness.key_press_modifiers(
+            egui::Modifiers::CTRL | egui::Modifiers::SHIFT,
+            egui::Key::ArrowUp,
+        );
+        harness.run();
+        assert_eq!(
+            harness.state().settings.screen_text,
+            text_size::TextSize::Follows
+        );
+        harness.get_by_label_contains("No room for larger text");
+    }
+
+    /// The bands left around the screen: the space it has less the space it fills.
+    fn bands(harness: &Harness<'static, ParleyUi>) -> egui::Vec2 {
+        let fitted = harness.state().view.fitted.expect("a screen drawn");
+        fitted.space - fitted.grid
+    }
+
+    #[test]
+    fn fit_window_to_screen_leaves_no_bands_r_ui_47() {
+        let (mut harness, _host) = connected_app();
+        harness.state_mut().settings.window_fits_screen = false;
+        harness.run();
+        assert!(bands(&harness).max_elem() > 10.0, "{:?}", bands(&harness));
+        harness.get_by_label("View").click();
+        harness.run();
+        harness.get_by_label("Fit window to screen").click();
+        harness.run();
+        assert!(bands(&harness).max_elem() < 1.5, "{:?}", bands(&harness));
+    }
+
+    #[test]
+    fn a_fit_asked_before_the_last_one_is_done_asks_for_the_same_size_r_ui_47() {
+        // Seen on WSLg: the window had its new size while the screen still had the old one, and the
+        // second ask took the bands off twice.
+        let (mut harness, _host) = connected_app();
+        harness.state_mut().settings.screen_text = text_size::TextSize::Chosen(14);
+        harness.state_mut().settings.window_fits_screen = false;
+        harness.run();
+        let drawn = harness.state().view.fitted.expect("a screen drawn");
+        let wanted = text_size::window_for(drawn.window, drawn.space, drawn.grid);
+        // The screen as drawn before the first ask, while the window already has the size it asked.
+        harness.set_size(wanted);
+        harness.step();
+        let ctx = harness.ctx.clone();
+        harness.state_mut().view.fitted = Some(drawn);
+        harness.state_mut().fit_window(&ctx);
+        harness.run();
+        let size = harness.ctx.input(|i| i.viewport_rect().size());
+        assert!(
+            (size - wanted).abs().max_elem() < 1.5,
+            "{size:?}, not {wanted:?}"
+        );
+    }
+
+    #[test]
+    fn the_view_menu_changes_the_size_and_the_header_has_no_size_buttons_r_ui_48() {
+        let (mut harness, _host) = connected_app();
+        assert!(harness.query_by_label("Text size").is_none());
+        harness.get_by_label("View").click();
+        harness.run();
+        harness.get_by_label("Smaller text").click();
+        harness.run();
+        assert!(matches!(
+            harness.state().settings.screen_text,
+            text_size::TextSize::Chosen(_)
+        ));
+        harness.get_by_label("View").click();
+        harness.run();
+        harness.get_by_label("Text follows the window").click();
+        harness.run();
+        assert_eq!(
+            harness.state().settings.screen_text,
+            text_size::TextSize::Follows
+        );
     }
 
     #[test]

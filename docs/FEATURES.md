@@ -15,7 +15,25 @@ Claude's checks ran on Linux/WSL2 against PUB400.COM (IBM i 7.5) and the owner's
 
 ## In progress
 
-None.
+- **R-UI-45..48** (Phase 45 built 2026-12-18, Linux under WSL; D68): the text size chosen or following the window,
+  larger and smaller, the window taking the screen's size, and a View menu
+  (`parley-ui-egui`'s `text_size.rs`; `terminal::Grid` measures the largest size that fits). **Automated** (`make
+  test`): `text_size.rs` (a step is one whole point from the size shown and stops at 8 and 36; *Chosen* starts from
+  the size shown, rounded; the window keeps its bars and loses the bands; a resize counts once the size stays for
+  half a second, Parley's own resize and a maximised window do not), `terminal.rs` (kittest: a chosen size is drawn,
+  or the largest that fits; a space the size of the screen draws it at the same size again, 24×80 and 27×132; Ctrl and
+  the wheel ask a step a notch, none without Ctrl or with the setting off), `keymap.rs` (Ctrl+Shift+↑/↓ and Ctrl+0,
+  Field+ and Field− keep Ctrl+Plus/Minus; Cmd+Plus/Minus/0 on a Mac), `lib.rs` (kittest: the keys step a point and the
+  status bar says "Text N pt · 24 × 80" and "Text follows the window"; a larger text without room is refused and said;
+  the View menu's four items, disabled on the start screen and changing the size with a session, no size buttons in the header; the
+  Terminal page's Screen size group; View ▸ Fit window to screen leaves no bands; a second fit asked before the
+  first is done asks for the same size). *Fixed 2026-12-18, found by the owner on WSLg:* Fit window did nothing,
+  because Wayland gives egui no `inner_rect`; the window's size is now egui's whole area, measured in the same frame
+  as the screen. **Seen** (Linux under WSL, Wayland, PUB400, Fit window called by a debug hook since removed): the
+  window went from 1088×707 to 700×539, the screen filling it. **Open:** the owner's check in the running app: dragging the
+  window's edge (the window snapping to the screen, a chosen size following the drag), the keys, Ctrl+wheel and the View
+  menu, in 24×80 and 27×132, maximised and not, on Windows, macOS and Linux (a window manager may
+  refuse a size: Wayland's).
 
 ## Verified
 

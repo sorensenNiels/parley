@@ -23,6 +23,7 @@ use crate::groups::SessionGroup;
 use crate::keymap::KeyMap;
 use crate::menu::Program;
 use crate::terminal;
+use crate::text_size::{self, TextSize};
 use crate::theme::{self, Density};
 use crate::updates::UpdateStatus;
 
@@ -57,6 +58,12 @@ pub struct Settings {
     pub window_frames: bool,
     /// How many screens each session keeps for the history view (R-UI-39).
     pub screens_kept: usize,
+    /// How large the 5250 text is (R-UI-45).
+    pub screen_text: TextSize,
+    /// Ctrl+mouse wheel over the screen changes the text size (R-UI-46).
+    pub wheel_zoom: bool,
+    /// The window takes the screen's size after a resize or a size change (R-UI-47).
+    pub window_fits_screen: bool,
     /// What a line break does when pasting (R-KEY-12).
     pub paste_breaks: crate::keymap::PasteBreaks,
     /// The cursor's shape, and whether it blinks (R-UI-28).
@@ -100,6 +107,9 @@ impl Default for Settings {
             type_ahead: false,
             window_frames: true,
             screens_kept: parley_core::session::SCREENS_KEPT,
+            screen_text: TextSize::Follows,
+            wheel_zoom: true,
+            window_fits_screen: true,
             paste_breaks: crate::keymap::PasteBreaks::default(),
             cursor: terminal::CursorShape::default(),
             cursor_blink: false,
@@ -175,6 +185,9 @@ impl Page {
                 settings.type_ahead = defaults.type_ahead;
                 settings.window_frames = defaults.window_frames;
                 settings.screens_kept = defaults.screens_kept;
+                settings.screen_text = defaults.screen_text;
+                settings.wheel_zoom = defaults.wheel_zoom;
+                settings.window_fits_screen = defaults.window_fits_screen;
                 settings.cursor = defaults.cursor;
                 settings.paste_breaks = defaults.paste_breaks;
                 settings.cursor_blink = defaults.cursor_blink;
@@ -219,6 +232,8 @@ pub struct Dialog {
     page: Page,
     keyboard: keyboard::Page,
     about: about::About,
+    /// The 5250 text's size now, where *Chosen* starts (R-UI-45).
+    shown_size: Option<f32>,
 }
 
 impl Dialog {
@@ -231,6 +246,7 @@ impl Dialog {
             page: Page::Appearance,
             keyboard: keyboard::Page::new(crate::keymap::DEFAULT_MAP, None, Vec::new()),
             about: about::About::default(),
+            shown_size: None,
         }
     }
 
@@ -261,6 +277,13 @@ impl Dialog {
     }
 
     /// The same dialog on the Keyboard page ("Change keys…" in the shortcut sheet, R-UI-17).
+    #[must_use]
+    /// The 5250 text is shown at `points` now (R-UI-45).
+    pub fn with_shown_size(mut self, points: Option<f32>) -> Self {
+        self.shown_size = points;
+        self
+    }
+
     #[must_use]
     pub fn on_keyboard_page(mut self) -> Self {
         self.page = Page::Keyboard;
@@ -357,6 +380,7 @@ impl Dialog {
         sessions_group(ui, settings);
         let installed = self.installed.get();
         Self::terminal_rest(ui, settings, installed.as_deref());
+        screen_size_group(ui, settings, self.shown_size);
     }
 
     fn terminal_rest(ui: &mut Ui, settings: &mut Settings, installed: Option<&[String]>) {
@@ -452,13 +476,58 @@ impl Dialog {
                 let palette =
                     terminal::Palette::of(settings.screen_colors, &settings.custom_colors);
                 preview(ui, &palette);
-                theme::hint(
-                    ui,
-                    "The font's size follows the window: the screen always fills it.",
-                );
             });
         });
     }
+}
+
+/// Settings ▸ Terminal ▸ Screen size (R-UI-45..48). `shown` is the size the screen has now, where *Chosen*
+/// starts.
+fn screen_size_group(ui: &mut Ui, settings: &mut Settings, shown: Option<f32>) {
+    group(ui, "Screen size", None, |rows| {
+        rows.row(
+            "Text size",
+            Some("Follows the window: the largest that fits. Chosen: the size you pick."),
+            |ui, _| {
+                let mut chosen = matches!(settings.screen_text, TextSize::Chosen(_));
+                if theme::segmented(
+                    ui,
+                    &mut chosen,
+                    &[(false, "Follows the window"), (true, "Chosen")],
+                ) {
+                    settings.screen_text = if chosen {
+                        TextSize::chosen_from(shown)
+                    } else {
+                        TextSize::Follows
+                    };
+                }
+            },
+        );
+        if let TextSize::Chosen(points) = &mut settings.screen_text {
+            rows.row(
+                "Size",
+                Some("In points. Also Ctrl+Shift+Up and Down, or Ctrl and the mouse wheel."),
+                |ui, name| {
+                    ui.add(
+                        egui::DragValue::new(points)
+                            .range(text_size::SIZES)
+                            .suffix(" pt"),
+                    )
+                    .labelled_by(name);
+                },
+            );
+        }
+        rows.switch(
+            "Window fits the screen",
+            Some("After you resize the window or change the size, the window takes the screen's size."),
+            &mut settings.window_fits_screen,
+        );
+        rows.switch(
+            "Ctrl+mouse wheel changes the text size",
+            None,
+            &mut settings.wheel_zoom,
+        );
+    });
 }
 
 /// The bundled fonts, then the installed monospace ones (`None` while still looking). Parley SSH's Appearance page
