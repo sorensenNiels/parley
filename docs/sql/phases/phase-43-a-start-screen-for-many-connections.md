@@ -13,7 +13,7 @@ and Parley SSH share. The phase's story and Parley 5250's requirements: [../../p
 
 | ID | Requirement |
 |---|---|
-| R-SQL-105 | **A start screen for many connections** (2026-11-22, asked by the owner; D64; as R-UI-40..42 for Parley 5250's sessions). Parley SQL's start screen lists the saved connections as Parley 5250's lists its sessions: a star marks a favourite, kept with the connection, and "Favourites" lists them first, only while there are any; no recent connections (D67, 2026-12-18); the search (from four saved connections on) with the keyboard, Up, Down, Enter and Escape; "All connections" open while nothing is listed above it, else folding, kept as left. Quick connect beside the list (above it when the window is narrow): Host, a TLS switch (on at first) and Connect, a connection not saved, named by its host, its user asked at sign-on. No groups. |
+| R-SQL-105 | **A start screen for many connections** (2026-11-22, asked by the owner; D64; as R-UI-40..42 for Parley 5250's sessions). Parley SQL's start screen lists the saved connections as Parley 5250's lists its sessions: a star marks a favourite, kept with the connection, and "Favourites" lists them first, only while there are any; no recent connections (D67, 2026-12-18); the search (from four saved connections on) with the keyboard, Up, Down, Enter and Escape; "All connections" open while nothing is listed above it, else folding, kept as left. Quick connect beside the list (under it when the window is narrow; *changed 2026-12-19 (the owner), it was above it*): Host, a TLS switch (on at first) and Connect, a connection not saved, named by its host, its user asked at sign-on. No groups. |
 
 ## Verification
 

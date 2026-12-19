@@ -23,6 +23,7 @@ impl ParleyUi {
             .map(|g| connect::Group {
                 name: g.name.clone(),
                 sessions: g.sessions.join(", "),
+                favourite: g.favourite,
             })
             .collect();
         let lists = connect::Lists {
@@ -41,6 +42,11 @@ impl ParleyUi {
             connect::Choice::Favourite(i) => {
                 if let Some(profile) = self.profiles.get_mut(i) {
                     profile.favourite = !profile.favourite;
+                }
+            }
+            connect::Choice::FavouriteGroup(g) => {
+                if let Some(group) = self.settings.session_groups.get_mut(g) {
+                    group.favourite = !group.favourite;
                 }
             }
             connect::Choice::Quick(quick) => self.pending = Some(quick_profile(&quick)),
@@ -176,6 +182,22 @@ mod tests {
     }
 
     #[test]
+    fn a_narrow_window_lists_favourites_then_all_sessions_then_quick_connect_r_ui_42() {
+        let mut beta = profile("Beta", "b.lan");
+        beta.favourite = true;
+        let mut h = start(vec![profile("Alpha", "a.lan"), beta], open_all());
+        // Parley's window as it first opens.
+        h.set_size(egui::vec2(1000.0, 640.0));
+        h.run_steps(3);
+        let favourites = h.get_by_label("FAVOURITES").rect();
+        let all = h.get_by_label("ALL SESSIONS (2)").rect();
+        let quick = h.get_by_label("QUICK CONNECT").rect();
+        assert!(favourites.bottom() <= all.top());
+        assert!(h.get_by_label("Alpha").rect().bottom() <= quick.top());
+        assert!(all.bottom() <= quick.top());
+    }
+
+    #[test]
     fn quick_connect_connects_unsaved_and_no_recent_list_is_kept_r_ui_41_d67() {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("a local port");
         let port = listener.local_addr().expect("its address").port();
@@ -236,6 +258,7 @@ mod tests {
             name: "Morgen".into(),
             sessions: vec!["Alpha".into()],
             start_on_launch: false,
+            favourite: false,
         }];
         let mut h = start(vec![profile("Alpha", "a.lan")], settings);
         h.run_steps(2);
@@ -245,5 +268,38 @@ mod tests {
         h.get_by_label("Session groups…").click();
         h.run_steps(2);
         assert!(h.state().groups_dialog.is_some());
+    }
+
+    #[test]
+    fn a_group_s_star_lists_it_first_under_favourites_and_under_groups_r_ui_49() {
+        let mut alpha = profile("Alpha", "a.lan");
+        alpha.favourite = true;
+        let settings = crate::settings::Settings {
+            session_groups: vec![crate::groups::SessionGroup {
+                name: "Morgen".into(),
+                sessions: vec!["Alpha".into(), "Beta æøå".into()],
+                ..crate::groups::SessionGroup::default()
+            }],
+            ..crate::settings::Settings::default()
+        };
+        // All sessions is folded under the favourite, so the only empty star is the group's.
+        let mut h = start(vec![alpha, profile("Beta æøå", "b.lan")], settings);
+        h.run_steps(2);
+        h.get_by_label(list::ADD_FAVOURITE).click();
+        h.run_steps(2);
+        assert!(h.state().settings.session_groups[0].favourite);
+        let group = h.get_by_label("Group  ·  Alpha, Beta æøå").rect();
+        assert!(h.get_by_label("FAVOURITES").rect().bottom() <= group.top());
+        assert!(group.bottom() <= h.get_by_label("Alpha").rect().top());
+        h.get_by_label("Alpha, Beta æøå");
+        assert_eq!(h.get_all_by_label("Start").count(), 2);
+
+        h.get_all_by_label(list::REMOVE_FAVOURITE)
+            .next()
+            .expect("the group's star")
+            .click();
+        h.run_steps(2);
+        assert!(!h.state().settings.session_groups[0].favourite);
+        assert_eq!(h.get_all_by_label("Morgen").count(), 1);
     }
 }

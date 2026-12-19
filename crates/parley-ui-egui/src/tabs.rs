@@ -660,6 +660,7 @@ mod tests {
             name: "Morgen".into(),
             sessions: names.iter().map(|&n| n.to_owned()).collect(),
             start_on_launch: false,
+            favourite: false,
         }];
         ui.set_settings(settings);
         harness.run();

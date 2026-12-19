@@ -16,6 +16,8 @@ pub struct SessionGroup {
     pub sessions: Vec<String>,
     /// Started when Parley starts (R-UI-32); at most one group or session is.
     pub start_on_launch: bool,
+    /// Listed under Favourites on the start screen too (R-UI-49).
+    pub favourite: bool,
 }
 
 impl SessionGroup {
@@ -284,7 +286,20 @@ mod tests {
             name: name.to_owned(),
             sessions: sessions.iter().map(|&s| s.to_owned()).collect(),
             start_on_launch: false,
+            favourite: false,
         }
+    }
+
+    #[test]
+    fn a_favourite_group_is_kept_and_an_older_one_reads_as_none_r_ui_49() {
+        let mut starred = group("Morgen æøå", &["Prod"]);
+        starred.favourite = true;
+        let json = serde_json::to_string(&starred).expect("a group is JSON");
+        let read: SessionGroup = serde_json::from_str(&json).expect("its own JSON");
+        assert_eq!(read, starred);
+        let old = r#"{"name":"Old","sessions":["Prod"],"start_on_launch":false}"#;
+        let old: SessionGroup = serde_json::from_str(old).expect("an older group");
+        assert!(!old.favourite);
     }
 
     #[test]

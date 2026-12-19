@@ -34,6 +34,11 @@ Claude's checks ran on Linux/WSL2 against PUB400.COM (IBM i 7.5) and the owner's
   window's edge (the window snapping to the screen, a chosen size following the drag), the keys, Ctrl+wheel and the View
   menu, in 24×80 and 27×132, maximised and not, on Windows, macOS and Linux (a window manager may
   refuse a size: Wayland's).
+- **R-UI-49** (built 2026-12-19, Linux under WSL): favourite session groups (`SessionGroup::favourite`,
+  `connect::Entry::FavouriteGroup`). **Automated** (`make test`): `groups.rs` (the star is saved, an older group reads
+  without one), `connect.rs` (a group's row chooses the same under Favourites and Groups), `start.rs` (kittest: the star
+  lists the group before the favourite sessions and still under Groups, and takes it away again). **Open:** the owner's
+  check in the running app.
 
 ## Verified
 

@@ -53,7 +53,9 @@ impl ParleySqlUi {
             })),
             connect::Choice::AllOpen(open) => self.settings.all_connections_open = open,
             // Parley SQL has no groups.
-            connect::Choice::StartGroup(_) | connect::Choice::EditGroup(_) => {}
+            connect::Choice::StartGroup(_)
+            | connect::Choice::FavouriteGroup(_)
+            | connect::Choice::EditGroup(_) => {}
         }
     }
 }

@@ -80,7 +80,7 @@ pub fn row(ui: &mut Ui, row: &Row, scroll: bool) -> Option<Clicked> {
     shown.inner
 }
 
-/// The star of a saved session; true when it was clicked.
+/// The star of a saved session or a group; true when it was clicked.
 fn star(ui: &mut Ui, star: Star) -> bool {
     let on = match star {
         Star::None => return false,
@@ -222,7 +222,7 @@ const SIDE_WIDTH: f32 = 400.0;
 const GAP: f32 = 24.0;
 
 /// A start screen's two columns, centred (R-SSH-65, R-UI-42): `list` with `side` beside it when there is room, `side`
-/// above it when not; what either chose, the list's first.
+/// under it when not; what either chose, the list's first.
 pub fn columns<T, C>(
     ui: &mut Ui,
     state: &mut T,
@@ -257,9 +257,10 @@ pub fn columns<T, C>(
             ui.add_space(margin);
             ui.vertical(|ui| {
                 ui.set_width(width);
-                let above = side(state, ui);
+                let listed = list(state, ui);
                 ui.add_space(20.0);
-                list(state, ui).or(above)
+                let under = side(state, ui);
+                listed.or(under)
             })
             .inner
         })

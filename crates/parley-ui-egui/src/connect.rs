@@ -83,6 +83,7 @@ pub struct Group {
     pub name: String,
     /// Its sessions' names, as one line.
     pub sessions: String,
+    pub favourite: bool,
 }
 
 /// What the lists are made from.
@@ -106,6 +107,8 @@ pub enum Choice {
     New,
     /// Mark the saved one at this index as a favourite, or no longer (R-UI-40).
     Favourite(usize),
+    /// Mark the group at this index as a favourite, or no longer (R-UI-49).
+    FavouriteGroup(usize),
     /// Quick connect (R-UI-41).
     Quick(Quick),
     /// Open or fold "All sessions", to be kept in the settings (R-UI-42).
@@ -130,18 +133,22 @@ pub struct Quick {
 enum Entry {
     Saved(usize),
     Group(usize),
+    /// A group under Favourites, where its line says that it is one (R-UI-49).
+    FavouriteGroup(usize),
 }
 
 impl Entry {
     /// What a click in its row chooses.
-    fn choice(self, clicked: Clicked) -> Option<Choice> {
+    fn choice(self, clicked: Clicked) -> Choice {
         match (self, clicked) {
-            (Self::Saved(i), Clicked::Connect) => Some(Choice::Connect(i)),
-            (Self::Saved(i), Clicked::Second) => Some(Choice::Edit(i)),
-            (Self::Saved(i), Clicked::Star) => Some(Choice::Favourite(i)),
-            (Self::Group(g), Clicked::Connect) => Some(Choice::StartGroup(g)),
-            (Self::Group(g), Clicked::Second) => Some(Choice::EditGroup(Some(g))),
-            (Self::Group(_), Clicked::Star) => None,
+            (Self::Saved(i), Clicked::Connect) => Choice::Connect(i),
+            (Self::Saved(i), Clicked::Second) => Choice::Edit(i),
+            (Self::Saved(i), Clicked::Star) => Choice::Favourite(i),
+            (Self::Group(g) | Self::FavouriteGroup(g), Clicked::Connect) => Choice::StartGroup(g),
+            (Self::Group(g) | Self::FavouriteGroup(g), Clicked::Second) => {
+                Choice::EditGroup(Some(g))
+            }
+            (Self::Group(g) | Self::FavouriteGroup(g), Clicked::Star) => Choice::FavouriteGroup(g),
         }
     }
 }
@@ -161,12 +168,16 @@ impl Lists<'_> {
                     selected,
                 }
             }
-            Entry::Group(g) => {
+            Entry::Group(g) | Entry::FavouriteGroup(g) => {
                 let group = self.groups?.get(g)?;
                 Row {
                     name: group.name.clone(),
-                    address: group.sessions.clone(),
-                    star: Star::None,
+                    address: if matches!(entry, Entry::FavouriteGroup(_)) {
+                        format!("Group  ·  {}", group.sessions)
+                    } else {
+                        group.sessions.clone()
+                    },
+                    star: if group.favourite { Star::On } else { Star::Off },
                     primary: "Start",
                     second: "Edit…",
                     selected,
@@ -189,7 +200,7 @@ impl Lists<'_> {
                 continue;
             };
             if let Some(clicked) = list::row(ui, &row, scroll) {
-                choice = entry.choice(clicked);
+                choice = Some(entry.choice(clicked));
             }
             ui.add_space(2.0);
         }
@@ -328,7 +339,7 @@ impl Form {
         }
         found
             .get(self.selected)
-            .and_then(|&entry| entry.choice(Clicked::Connect))
+            .map(|&entry| entry.choice(Clicked::Connect))
     }
 
     /// Quick connect: a host and TLS, not saved (R-UI-41).
@@ -387,13 +398,7 @@ fn sections(ui: &mut Ui, words: Words, lists: Lists<'_>) -> Option<Choice> {
     };
     // Every saved one is under All sessions, the favourites too (R-UI-40).
     let all: Vec<Entry> = (0..lists.saved.len()).map(Entry::Saved).collect();
-    let favourites: Vec<Entry> = lists
-        .saved
-        .iter()
-        .enumerate()
-        .filter(|(_, s)| s.favourite)
-        .map(|(i, _)| Entry::Saved(i))
-        .collect();
+    let favourites = favourites(lists);
     if lists.saved.is_empty() {
         ui.vertical_centered(|ui| theme::hint(ui, words.none));
         ui.add_space(8.0);
@@ -430,6 +435,19 @@ fn sections(ui: &mut Ui, words: Words, lists: Lists<'_>) -> Option<Choice> {
         pick(shown.flatten());
     }
     choice
+}
+
+/// The favourites: the groups, then the saved ones, each as listed (R-UI-40, R-UI-49).
+fn favourites(lists: Lists<'_>) -> Vec<Entry> {
+    let groups = lists.groups.unwrap_or_default().iter().enumerate();
+    let groups = groups
+        .filter(|(_, g)| g.favourite)
+        .map(|(g, _)| Entry::FavouriteGroup(g));
+    let saved = lists.saved.iter().enumerate();
+    let saved = saved
+        .filter(|(_, s)| s.favourite)
+        .map(|(i, _)| Entry::Saved(i));
+    groups.chain(saved).collect()
 }
 
 /// The saved ones that fit `search`, the best fits first, then the favourites, then as listed (R-UI-42).
@@ -504,7 +522,7 @@ mod tests {
             .into_iter()
             .map(|e| match e {
                 Entry::Saved(i) => lists.saved[i].name.clone(),
-                Entry::Group(_) => {
+                Entry::Group(_) | Entry::FavouriteGroup(_) => {
                     unreachable!("the search finds saved ones only")
                 }
             })
@@ -549,15 +567,20 @@ mod tests {
     #[test]
     fn a_click_in_each_kind_of_row_chooses_what_it_says_r_ui_40_r_ui_31() {
         let saved = Entry::Saved(2);
-        assert_eq!(saved.choice(Clicked::Star), Some(Choice::Favourite(2)));
-        assert_eq!(saved.choice(Clicked::Connect), Some(Choice::Connect(2)));
-        assert_eq!(saved.choice(Clicked::Second), Some(Choice::Edit(2)));
+        assert_eq!(saved.choice(Clicked::Star), Choice::Favourite(2));
+        assert_eq!(saved.choice(Clicked::Connect), Choice::Connect(2));
+        assert_eq!(saved.choice(Clicked::Second), Choice::Edit(2));
         let group = Entry::Group(1);
-        assert_eq!(group.choice(Clicked::Connect), Some(Choice::StartGroup(1)));
-        assert_eq!(
-            group.choice(Clicked::Second),
-            Some(Choice::EditGroup(Some(1)))
-        );
+        assert_eq!(group.choice(Clicked::Connect), Choice::StartGroup(1));
+        assert_eq!(group.choice(Clicked::Second), Choice::EditGroup(Some(1)));
+        assert_eq!(group.choice(Clicked::Star), Choice::FavouriteGroup(1));
+        for clicked in [Clicked::Connect, Clicked::Second, Clicked::Star] {
+            assert_eq!(
+                Entry::FavouriteGroup(1).choice(clicked),
+                group.choice(clicked),
+                "the same under Favourites (R-UI-49)"
+            );
+        }
     }
 
     #[test]
